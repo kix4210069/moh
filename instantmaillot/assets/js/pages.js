@@ -166,7 +166,7 @@
       const t = cart.totals();
       if (!t.count) { box.innerHTML = `<div class="empty"><p>Ton panier est vide.</p><a href="${COL('best-sellers')}">Voir les best sellers</a></div>`; return; }
       box.innerHTML = `<div class="result" style="margin-bottom:20px">${cart.items.map(i => { const p = BY_ID[i.id]; return p ? `<div style="display:flex;justify-content:space-between;gap:10px;padding:4px 0"><span>${i.qty} × ${esc(productName(p))}${i.size ? ' — ' + esc(i.size) : ''}</span><b>${fmt(p.price * i.qty)}</b></div>` : ''; }).join('')}
-        <hr style="border:0;border-top:1px solid #e5dcff;margin:10px 0">${t.disc ? `<div style="display:flex;justify-content:space-between;color:#1a9c5a"><span>🎁 3ᵉ offert</span><b>-${fmt(t.disc)}</b></div>` : ''}<div style="display:flex;justify-content:space-between;font-size:18px"><b>Total</b><b>${fmt(t.total)}</b></div></div>
+        <hr style="border:0;border-top:1px solid #cfeedb;margin:10px 0">${t.disc ? `<div style="display:flex;justify-content:space-between;color:#1a9c5a"><span>🎁 3ᵉ offert</span><b>-${fmt(t.disc)}</b></div>` : ''}<div style="display:flex;justify-content:space-between;font-size:18px"><b>Total</b><b>${fmt(t.total)}</b></div></div>
         <form class="form" id="im-pay"><input required type="email" placeholder="E-mail"><input required placeholder="Nom complet"><input required placeholder="Adresse"><div style="display:grid;grid-template-columns:1fr 2fr;gap:10px"><input required placeholder="Code postal" inputmode="numeric"><input required placeholder="Ville"></div><input required placeholder="Téléphone" type="tel"><button type="submit">Payer ${fmt(t.total)}</button></form>`;
       $('#im-pay').addEventListener('submit', e => {
         e.preventDefault();

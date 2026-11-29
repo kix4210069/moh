@@ -35,7 +35,7 @@ python3 -m http.server 8000
 ## Structure
 
 ```
-assets/css/style.css   # thème (variables en haut du fichier) + responsive
+assets/css/style.css   # thème vert & noir (variables en haut du fichier) + responsive
 assets/js/data.js      # catalogue (81 produits) et sections de l'accueil
 assets/js/layout.js    # header, footer, panier, recherche, quick-view, overlays
 assets/js/home.js      # scripts de l'accueil

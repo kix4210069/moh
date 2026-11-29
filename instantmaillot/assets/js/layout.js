@@ -24,7 +24,7 @@
 
   /* ---------- Icônes ---------- */
   const I = {
-    logo: '<svg viewBox="0 0 136 114" aria-hidden="true"><g fill="none" stroke="#ff0066" stroke-width="13" stroke-linejoin="miter"><path d="M63 14 17 106"/><path d="M45 106 75 46 94 82"/><path d="M73 106 102 48 131 106"/></g></svg>',
+    logo: '<svg viewBox="0 0 136 114" aria-hidden="true"><g fill="none" stroke="#00c853" stroke-width="13" stroke-linejoin="miter"><path d="M63 14 17 106"/><path d="M45 106 75 46 94 82"/><path d="M73 106 102 48 131 106"/></g></svg>',
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
     user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
     cart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h3l2.4 12.2a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20.5" r="1.2"/><circle cx="18" cy="20.5" r="1.2"/></svg>',
