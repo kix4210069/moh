@@ -4664,3 +4664,41 @@ html { overflow-x: clip; }
   50% { transform: translate(8%, 10%) rotate(14deg); }
 }
 @media (prefers-reduced-motion: reduce) { .scene-lime img { animation: none !important; } }
+
+/* ---- Bande d'atouts (Zéro avance de frais…) : cartes sombres, pastille lime ---- */
+.heros .atouts-bande, .section--rose .atouts-bande, .section--noir .atouts-bande { gap: 1rem; }
+.heros .atouts-bande > div, .section--rose .atouts-bande > div, .section--noir .atouts-bande > div {
+  position: relative; overflow: hidden;
+  background: linear-gradient(160deg, #1A1A1A 0%, #121212 100%);
+  border: 1px solid rgba(255,255,255,.09); border-radius: 20px;
+  padding: 1.35rem 1.4rem; gap: 1rem; align-items: center;
+  box-shadow: 0 10px 30px -18px rgba(0,0,0,.9);
+  transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease;
+}
+.heros .atouts-bande > div::before, .section--rose .atouts-bande > div::before, .section--noir .atouts-bande > div::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  background: var(--lime); opacity: .9;
+}
+.heros .atouts-bande > div:hover, .section--rose .atouts-bande > div:hover, .section--noir .atouts-bande > div:hover {
+  transform: translateY(-3px); border-color: rgba(162,214,7,.45);
+  box-shadow: 0 16px 34px -18px rgba(162,214,7,.35);
+}
+.heros .atouts-bande svg, .section--rose .atouts-bande svg, .section--noir .atouts-bande svg {
+  box-sizing: content-box; width: 22px; height: 22px; padding: 12px; flex: none;
+  border-radius: 14px; background: var(--lime); color: #0B0B0B;
+}
+.heros .atouts-bande h3, .section--rose .atouts-bande h3, .section--noir .atouts-bande h3 {
+  color: #fff; font-size: 1rem; letter-spacing: .01em; margin-bottom: .2rem;
+}
+.heros .atouts-bande p, .section--rose .atouts-bande p, .section--noir .atouts-bande p {
+  color: #A8A8A8; font-size: .82rem; line-height: 1.45;
+}
+@media (max-width: 1060px) {
+  .heros .atouts-bande > div, .section--rose .atouts-bande > div, .section--noir .atouts-bande > div {
+    flex-direction: row; align-items: center; padding: 1rem 1.1rem; gap: .85rem; }
+  .heros .atouts-bande svg, .section--rose .atouts-bande svg, .section--noir .atouts-bande svg { width: 20px; height: 20px; padding: 10px; border-radius: 12px; }
+  .heros .atouts-bande h3, .section--rose .atouts-bande h3, .section--noir .atouts-bande h3 { font-size: .92rem; }
+  .heros .atouts-bande p, .section--rose .atouts-bande p, .section--noir .atouts-bande p { font-size: .78rem; }
+}
+@media (max-width: 700px) { .heros .atouts-bande, .section--rose .atouts-bande, .section--noir .atouts-bande { grid-template-columns: 1fr; gap: .6rem; } }
+@media (prefers-reduced-motion: reduce) { .atouts-bande > div { transition: none; } }
