@@ -4601,7 +4601,7 @@ html { overflow-x: clip; }
 
 /* En-tête noir : le logo est sur fond noir */
 .entete { background: #000; border-bottom-color: #1F1F1F; -webkit-backdrop-filter: none; backdrop-filter: none; }
-.logo__image { height: 56px; width: auto; }
+.logo__image { height: 62px; width: auto; }
 .logo__marque { display: none; }
 .pied .logo__image { height: 72px; }
 .entete__tel { color: #fff; border-color: rgba(255,255,255,.28); background: transparent; }
@@ -4628,7 +4628,7 @@ html { overflow-x: clip; }
 .offre .sticker { background: var(--lime); color: #0B0B0B; }
 
 /* Mascotte Lime : scène animée (citron + cadeaux) à la place de l'ancienne mascotte */
-.mascotte-flottante { animation: none; filter: drop-shadow(0 18px 24px rgba(162,214,7,.18)); }
+.mascotte-flottante { animation: none; filter: drop-shadow(0 24px 22px rgba(0,0,0,.55)); }
 .mascotte-flottante::after { display: none; }
 .mascotte-flottante--heros { width: clamp(230px, 27vw, 370px); top: clamp(-130px, -10vw, -60px); left: clamp(-150px, -13vw, -70px); }
 @media (max-width: 980px) { .mascotte-flottante--heros { top: -112px; left: auto; right: -6px; width: 170px; } }
@@ -4638,8 +4638,8 @@ html { overflow-x: clip; }
 .scene-lime { position: relative; width: 100%; aspect-ratio: 725 / 812; }
 .scene-lime img { position: absolute; height: auto; max-width: none; transform-origin: 50% 90%; will-change: transform; }
 .scene-lime img.scene-lime__citron { left: 1.38%; top: 16.01%; width: 88.55%; z-index: 3; }
-.scene-lime img.scene-lime__eclat { left: 1.93%; top: 1.48%; width: 19.86%; z-index: 1; }
-.scene-lime img.scene-lime__eclat2 { left: 80.00%; top: 6.16%; width: 10.90%; z-index: 1; }
+.scene-lime img.scene-lime__eclat { left: 6.90%; top: 3.69%; width: 11.86%; z-index: 1; }
+.scene-lime img.scene-lime__eclat2 { left: 81.38%; top: 8.62%; width: 7.86%; z-index: 1; }
 .scene-lime__citron { animation: lime-danse 3.4s ease-in-out infinite; transform-origin: 50% 100%; }
 .scene-lime__switch { animation: cadeau-saut 2.8s ease-in-out infinite; }
 .scene-lime__ps5    { animation: cadeau-saut 2.8s ease-in-out infinite -.9s; }
