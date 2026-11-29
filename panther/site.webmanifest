@@ -1,15 +1,15 @@
 {
-  "name": "Panther Pare-Brise",
-  "short_name": "Panther",
+  "name": "Lime Pare-Brise",
+  "short_name": "Lime",
   "description": "100 € ou franchise offerte. Zéro avance de frais. Zéro prise de tête.",
-  "start_url": "/?source=pwa",
+  "start_url": "index.html?source=pwa",
   "display": "standalone",
   "background_color": "#0C0910",
-  "theme_color": "#FF3D8F",
+  "theme_color": "#A2D607",
   "lang": "fr-FR",
   "icons": [
-    { "src": "/assets/img/icone-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/assets/img/icone-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+    { "src": "assets/img/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/img/icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }
   ]
 }
