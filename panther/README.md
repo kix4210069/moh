@@ -17,7 +17,8 @@ Ces éléments viennent encore de l'ancien site et ne sont **pas** les vôtres :
 - pages légales (mentions légales, CGV, confidentialité, recrutement, franchise) ;
 - textes du blog et des pages.
 
-La galerie photo et la mascotte de l'ancienne enseigne ont été retirées ; les deux
+La mascotte est le citron Lime (`assets/img/mascotte-lime.png`). La galerie photo de
+l'ancienne enseigne a été retirée ; les deux
 affiches ont été remplacées par un visuel Lime (`assets/img/scene-*.jpg`).
 
 ---
