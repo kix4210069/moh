@@ -3,11 +3,14 @@
 Site aux couleurs de **Lime Pare-Brise** (logo, vert lime `#A2D607`, noir, blanc),
 construit sur la structure du site https://www.pantherparebrise.fr.
 
+## Coordonnées
+
+Téléphone **06 77 12 57 62**, e-mail **contact@limeparebrise.fr** (toutes les pages).
+
 ## À remplacer avant toute mise en ligne
 
 Ces éléments viennent encore de l'ancien site et ne sont **pas** les vôtres :
 
-- téléphone `01 87 66 08 70` et e-mail `panther.parebrise@gmail.com` (toutes les pages) ;
 - adresses des ateliers sur les pages villes (« notre atelier de référence est … ») ;
 - chiffres et promesses : 10 ateliers, 120 techniciens, 295 villes, garanties, délais,
   conditions de l'offre 100 € ;

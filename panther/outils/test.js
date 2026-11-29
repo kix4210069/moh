@@ -75,7 +75,7 @@ const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!
   for (const u of uniq) { const r = await p.request.get(u); if (r.status() !== 200) bad.push(u); }
   ok(bad.length === 0, `${uniq.length} visible internal links on home return 200 ${bad.join(' ')}`);
   const tels = links.filter(h => h.startsWith('tel:'));
-  ok(tels.every(h => h === 'tel:+33187660870'), `${tels.length} tel: links OK`);
+  ok(tels.every(h => h === 'tel:+33677125762'), `${tels.length} tel: links OK`);
 
   // header CTA
   await p.click('.entete__actions .btn');
