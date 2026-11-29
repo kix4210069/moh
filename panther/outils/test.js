@@ -41,9 +41,9 @@ const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!
   await p.fill('#cp-heros', '13006');
   await p.fill('#tel-heros', '0712345678');
   ok((await p.inputValue('#tel-heros')) === '07 12 34 56 78', 'phone auto-format');
-  await p.click('.carte-verre button[type=submit]');
+  await p.click('.carte-verre:not(.parrainage__carte) button[type=submit]');
   await p.waitForTimeout(1000);
-  ok(await p.locator('.carte-verre [data-etat]').isVisible(), 'devis form shows confirmation');
+  ok(await p.locator('.carte-verre:not(.parrainage__carte) [data-etat]').isVisible(), 'devis form shows confirmation');
 
   // verifier
   await p.fill('#verif-plaque', 'GH456JK');
