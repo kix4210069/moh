@@ -4637,9 +4637,6 @@ html { overflow-x: clip; }
 /* ---- Scène mascotte : citron + cadeaux animés ---- */
 .scene-lime { position: relative; width: 100%; aspect-ratio: 725 / 812; }
 .scene-lime img { position: absolute; height: auto; max-width: none; transform-origin: 50% 90%; will-change: transform; }
-.scene-lime img.scene-lime__switch { left: 1.05%; top: 65.91%; width: 23.83%; z-index: 2; }
-.scene-lime img.scene-lime__ps5 { left: 17.26%; top: 61.28%; width: 24.94%; z-index: 2; }
-.scene-lime img.scene-lime__lite { left: 75.02%; top: 68.42%; width: 28.03%; z-index: 4; }
 .scene-lime img.scene-lime__citron { left: 1.38%; top: 16.01%; width: 88.55%; z-index: 3; }
 .scene-lime img.scene-lime__eclat { left: 1.93%; top: 1.48%; width: 19.86%; z-index: 1; }
 .scene-lime img.scene-lime__eclat2 { left: 80.00%; top: 6.16%; width: 10.90%; z-index: 1; }

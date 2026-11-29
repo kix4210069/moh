@@ -19,7 +19,7 @@ Ces éléments viennent encore de l'ancien site et ne sont **pas** les vôtres :
 
 Offre : **200 € offerts + franchise offerte** (les deux avantages cumulés), sur toutes les pages.
 
-La mascotte est une scène animée (citron Lime + cadeaux, `assets/img/scene-*.png`, animations CSS en fin de `style.css`). La galerie photo de
+La mascotte est une scène animée (citron Lime et éclats de verre, `assets/img/scene-*.png`, animations CSS en fin de `style.css`). La galerie photo de
 l'ancienne enseigne a été retirée ; les deux
 affiches ont été remplacées par un visuel Lime (`assets/img/scene-*.jpg`).
 
