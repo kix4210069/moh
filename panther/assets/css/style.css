@@ -4703,6 +4703,13 @@ html { overflow-x: clip; }
 @media (max-width: 700px) { .heros .atouts-bande, .section--rose .atouts-bande, .section--noir .atouts-bande { grid-template-columns: 1fr; gap: .6rem; } }
 @media (prefers-reduced-motion: reduce) { .atouts-bande > div { transition: none; } }
 
+/* ---- Arrière-plans : éclats de pare-brise à la place des taches ---- */
+.section:not(.section--rose):not(.section--noir)::before { background-image: url("../img/verre-clair.svg"); opacity: 1; }
+.section--rose::before { background-image: url("../img/verre-sombre.svg"); opacity: 1; }
+.section--noir::before, .pied::before { background-image: url("../img/verre-sombre.svg"); opacity: .6; }
+.heros::before { background-image: url("../img/verre-heros.svg"); opacity: 1; }
+.section::before, .heros::before, .pied::before { background-size: cover; background-position: center; background-repeat: no-repeat; }
+
 /* ---- Section Parrainage ---- */
 .parrainage { display: grid; grid-template-columns: 1.1fr .9fr; gap: clamp(1.5rem, 4vw, 3.5rem); align-items: center; }
 .parrainage h2 { max-width: 16ch; }
