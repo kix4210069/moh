@@ -11,7 +11,7 @@ Téléphone **06 77 12 57 62**, e-mail **contact@limeparebrise.fr** (toutes les 
 
 Ces éléments viennent encore de l'ancien site et ne sont **pas** les vôtres :
 
-- adresses des ateliers sur les pages villes (« notre atelier de référence est … ») ;
+- (adresses des ateliers retirées : seules les villes sont indiquées)
 - chiffres et promesses : 10 ateliers, 120 techniciens, 295 villes, garanties, délais,
   conditions détaillées de l'offre 200 € + franchise (CGV) ;
 - pages légales (mentions légales, CGV, confidentialité, recrutement, franchise) ;
