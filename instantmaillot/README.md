@@ -16,7 +16,7 @@ python3 -m http.server 8000
 
 | Fichier | Rôle |
 |---|---|
-| `index.html` | Accueil (vidéos clients, vestes, catégories, best sellers, Back 2 Back, suivi atelier, nouveautés, championnats, concept, manches longues) |
+| `index.html` | Accueil (vestes, catégories, best sellers, Back 2 Back, suivi atelier, nouveautés, championnats, concept, manches longues) |
 | `collection.html?c=…` / `?q=…` | Collections (filtres + tri) et résultats de recherche |
 | `product.html?id=…` | Fiche produit (taille, flocage offert, quantité) |
 | `page.html?p=…` | FAQ, suivi de colis, compte, contact, guides des tailles, pack mystère, paiement, politiques |
@@ -28,7 +28,7 @@ python3 -m http.server 8000
 - Tiroir « Offre découverte » (2 ou 4 maillots, taille, sélection)
 - Quick-view « + » sur chaque carte (taille obligatoire, flocage)
 - Panier (localStorage) avec **3ᵉ maillot offert** calculé automatiquement
-- Carrousel vidéo en coverflow, sélecteur de coloris des vestes,
+- Sélecteur de coloris des vestes,
   onglets Concept / Pink / Black Edition, carrousels avec barre de progression
 - Bannière cookies, popup « maillot gratuit » (après 25 s), barre flottante
 
