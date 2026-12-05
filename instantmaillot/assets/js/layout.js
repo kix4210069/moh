@@ -487,12 +487,14 @@
       setTimeout(() => { if (!openLayer) { sessionStorageSet('im_gift_seen', '1'); open('im-gift'); } }, 25000);
     }
 
-    // Header : ombre au scroll + masquer barre flottante près du footer
+    // Header : ombre au scroll + barre flottante masquée sur la section Noël et près du footer
     const hdr = $('#im-header');
     const onScroll = () => {
       hdr.classList.toggle('is-scrolled', scrollY > 40);
       const fb = $('#im-fbar'); const ft = $('.trust');
-      if (fb && ft) fb.classList.toggle('is-hidden', ft.getBoundingClientRect().top < innerHeight - 40);
+      const xm = $('#im-xmas');
+      const overXmas = xm && xm.offsetHeight && xm.getBoundingClientRect().bottom > 80;
+      if (fb && ft) fb.classList.toggle('is-hidden', !!overXmas || ft.getBoundingClientRect().top < innerHeight - 40);
     };
     addEventListener('scroll', onScroll, { passive: true }); onScroll();
 
