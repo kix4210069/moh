@@ -63,3 +63,36 @@
   setJacket(0);
 
 })();
+
+/* ---------- Offre de Noël : guirlande, neige, compte à rebours ---------- */
+(function () {
+  'use strict';
+  const sec = document.getElementById('im-xmas'); if (!sec) return;
+  const END = new Date(2026, 11, 31, 23, 59, 59); // 31 décembre minuit (heure locale)
+  // Guirlande : une ampoule au creux de chaque arc (88 px)
+  const g = sec.querySelector('.xmas__garland');
+  const COLORS = ['#00e676', '#f2b705', '#ff3b3b', '#e8f4ff'];
+  const drawGarland = () => {
+    const n = Math.ceil(sec.clientWidth / 88);
+    g.innerHTML = Array.from({ length: n }, (_, i) => `<span class="xmas__bulb" style="left:${i * 88 + 39.5}px;--c:${COLORS[i % 4]};--d:${(i % 5) * 0.45}s"></span>`).join('');
+  };
+  drawGarland(); addEventListener('resize', drawGarland);
+  // Neige
+  const snow = document.getElementById('im-snow');
+  snow.innerHTML = Array.from({ length: 40 }, () => {
+    const s = (Math.random() * 3 + 2).toFixed(1);
+    return `<i style="left:${(Math.random() * 100).toFixed(1)}%;--s:${s}px;--t:${(Math.random() * 10 + 9).toFixed(1)}s;--d:-${(Math.random() * 18).toFixed(1)}s;--x:${(Math.random() * 80 - 40).toFixed(0)}px;opacity:${(Math.random() * .5 + .35).toFixed(2)}"></i>`;
+  }).join('');
+  // Compte à rebours
+  const el = k => sec.querySelector(`[data-cd="${k}"]`);
+  const pad = n => String(n).padStart(2, '0');
+  function tick() {
+    let ms = END - Date.now();
+    if (ms <= 0) { sec.hidden = true; clearInterval(t); return; }
+    const d = Math.floor(ms / 864e5); ms -= d * 864e5;
+    const h = Math.floor(ms / 36e5); ms -= h * 36e5;
+    const m = Math.floor(ms / 6e4); ms -= m * 6e4;
+    el('d').textContent = pad(d); el('h').textContent = pad(h); el('m').textContent = pad(m); el('s').textContent = pad(Math.floor(ms / 1000));
+  }
+  const t = setInterval(tick, 1000); tick();
+})();

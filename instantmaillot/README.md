@@ -16,7 +16,7 @@ python3 -m http.server 8000
 
 | Fichier | Rôle |
 |---|---|
-| `index.html` | Accueil (vestes, catégories, best sellers, Back 2 Back, suivi atelier, nouveautés, championnats, concept, manches longues) |
+| `index.html` | Accueil (offre de Noël avec compte à rebours, vestes, catégories, best sellers, Back 2 Back, suivi atelier, nouveautés, championnats, concept, manches longues) |
 | `collection.html?c=…` / `?q=…` | Collections (filtres + tri) et résultats de recherche |
 | `product.html?id=…` | Fiche produit (taille, flocage offert, quantité) |
 | `page.html?p=…` | FAQ, suivi de colis, compte, contact, guides des tailles, pack mystère, paiement, politiques |

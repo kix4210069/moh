@@ -777,3 +777,75 @@ button.cookie__pill:hover { background: #f5f5f5; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- Offre de Noël (hero) ---------- */
+.xmas { position: relative; overflow: hidden; color: #fff; padding: 110px 0 96px;
+  background:
+    radial-gradient(38% 55% at 78% 45%, rgba(242,183,5,.10), transparent 70%),
+    radial-gradient(45% 60% at 8% 100%, rgba(0,200,83,.16), transparent 70%),
+    linear-gradient(180deg, #121513 0%, #0c0f0d 60%, #080a09 100%);
+  border-bottom: 1px solid rgba(0,200,83,.25); }
+.xmas__garland { position: absolute; left: 0; right: 0; top: 0; height: 40px; z-index: 2;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 88 24'%3E%3Cpath d='M0 3 Q44 22 88 3' fill='none' stroke='%2300c853' stroke-width='2'/%3E%3C/svg%3E") repeat-x 0 0 / 88px 24px;
+  border-top: 3px solid #00c853; }
+.xmas__bulb { position: absolute; top: 14px; width: 9px; height: 15px; border-radius: 45% 45% 50% 50% / 40% 40% 60% 60%; background: var(--c); box-shadow: 0 0 10px 2px var(--c); animation: twinkle 2.4s ease-in-out infinite; animation-delay: var(--d); }
+.xmas__bulb::before { content: ''; position: absolute; left: 2px; top: -4px; width: 5px; height: 5px; border-radius: 1px; background: #2a3a2e; }
+@keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .35; box-shadow: 0 0 3px 0 var(--c); } }
+.xmas__snow { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.xmas__snow i { position: absolute; top: -10px; width: var(--s); height: var(--s); border-radius: 50%; background: rgba(255,255,255,.75); animation: snow var(--t) linear infinite; animation-delay: var(--d); }
+@keyframes snow { to { transform: translate(var(--x), 1100px); } }
+.xmas__inner { position: relative; z-index: 3; max-width: 1360px; margin: 0 auto; padding: 0 var(--pad); display: grid; grid-template-columns: 1.15fr 1fr; gap: 60px; align-items: center; }
+.xmas__badge { display: inline-block; border: 1px solid rgba(242,183,5,.55); color: #f2b705; font-weight: 800; font-size: 13px; letter-spacing: .2em; padding: 10px 16px; }
+.xmas__title { font-weight: 900; font-size: clamp(42px, 5.6vw, 86px); line-height: .98; letter-spacing: -.045em; margin-top: 22px; }
+.xmas__title span { color: #00c853; }
+.xmas__txt { max-width: 520px; margin-top: 26px; font-size: 18px; line-height: 1.7; color: #c4cbc6; }
+.xmas__ctas { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 36px; }
+.xmas__btn { display: inline-flex; align-items: center; justify-content: center; height: 60px; padding: 0 32px; font-weight: 800; font-size: 14px; letter-spacing: .14em; transition: transform .2s, background .2s, border-color .2s, filter .2s; }
+.xmas__btn:hover { transform: translateY(-2px); }
+.xmas__btn--main { background: #00c853; color: #03140a; box-shadow: 0 14px 34px rgba(0,200,83,.3); }
+.xmas__btn--main:hover { filter: brightness(1.08); }
+.xmas__btn--ghost { border: 2px solid rgba(255,255,255,.55); color: #fff; }
+.xmas__btn--ghost:hover { border-color: #fff; background: rgba(255,255,255,.06); }
+.xmas__gift { position: relative; border: 1px solid rgba(242,183,5,.35); background: rgba(24,27,25,.9); padding: 56px 36px 34px 60px; text-align: center; box-shadow: 0 30px 80px rgba(0,0,0,.45); }
+.xmas__gift::before { content: ''; position: absolute; left: 36px; top: 0; bottom: 0; width: 8px; background: #00c853; }
+.xmas__gift::after { content: ''; position: absolute; left: 0; right: 0; top: 36px; height: 8px; background: #00c853; }
+.xmas__bow { position: absolute; left: 40px; top: 40px; width: 110px; height: 50px; transform: translate(-50%, -50%); z-index: 2; }
+.xmas__bow i { position: absolute; top: 6px; width: 50px; height: 34px; border: 7px solid #f2b705; border-radius: 50%; }
+.xmas__bow i:first-child { left: 0; transform: rotate(-12deg); }
+.xmas__bow i:nth-child(2) { right: 0; transform: rotate(12deg); }
+.xmas__bow b { position: absolute; left: 50%; top: 14px; width: 18px; height: 20px; transform: translateX(-50%); background: #f2b705; border-radius: 4px; }
+.xmas__kicker { color: #f2b705; font-weight: 800; font-size: 14px; letter-spacing: .24em; }
+.xmas__deal { font-weight: 900; font-size: clamp(40px, 4.2vw, 64px); line-height: 1; letter-spacing: -.04em; margin-top: 14px; }
+.xmas__deal span { color: #00c853; font-size: 1.2em; }
+.xmas__until { color: #c4cbc6; font-size: 16px; margin-top: 18px; }
+.xmas__cd { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 24px; }
+.xmas__cd div { background: #131614; border: 1px solid #2a2e2b; padding: 14px 4px 12px; display: flex; flex-direction: column; align-items: center; }
+.xmas__cd b { font-weight: 900; font-size: 38px; line-height: 1.1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.xmas__cd span { font-size: 11px; letter-spacing: .18em; color: #a3aaa5; margin-top: 4px; }
+.xmas__note { color: #a3aaa5; font-size: 14px; margin-top: 22px; }
+@media (max-width: 1023px) {
+  .xmas { padding: 90px 0 70px; }
+  .xmas__inner { grid-template-columns: 1fr; gap: 56px; }
+  .xmas__gift { max-width: 620px; }
+}
+@media (max-width: 749px) {
+  .xmas { padding: 72px 0 52px; }
+  .xmas__inner { padding: 0 16px; gap: 50px; }
+  .xmas__badge { font-size: 11px; padding: 8px 12px; }
+  .xmas__title { font-size: 40px; margin-top: 18px; }
+  .xmas__txt { font-size: 15px; margin-top: 18px; }
+  .xmas__ctas { flex-direction: column; margin-top: 26px; gap: 10px; }
+  .xmas__btn { height: 54px; font-size: 13px; padding: 0 16px; }
+  .xmas__gift { padding: 50px 14px 24px 34px; }
+  .xmas__gift::before { left: 18px; width: 6px; }
+  .xmas__gift::after { top: 26px; height: 6px; }
+  .xmas__bow { left: 21px; top: 29px; transform: translate(-50%, -50%) scale(.7); }
+  .xmas__kicker { font-size: 12px; }
+  .xmas__deal { font-size: 36px; }
+  .xmas__until { font-size: 14px; }
+  .xmas__cd { gap: 6px; }
+  .xmas__cd b { font-size: 26px; }
+  .xmas__cd span { font-size: 9px; letter-spacing: .12em; }
+  .xmas__note { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .xmas__snow { display: none; } }
