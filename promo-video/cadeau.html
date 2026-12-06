@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<title>UltraGoal — « Le cadeau » (vidéo histoire)</title>
+<style>
+  :root { --g: #7ed957; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+  body { font-family: "Inter Display", "Inter", "Noto Color Emoji", sans-serif; color: #fff; }
+  #stage { position: absolute; inset: 0; overflow: hidden; }
+  .scene { position: absolute; inset: 0; display: none; overflow: hidden; }
+  .world { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; transform-origin: 0 0; }
+  .green { color: var(--g); }
+
+  /* ---- boutique ---- */
+  #shopbg { position: absolute; inset: 0; background: linear-gradient(180deg, #e9e6e1 0%, #d9d4cc 62%, #b9b1a5 62.2%, #a39a8d 100%); }
+  .spot { position: absolute; top: -120px; width: 420px; height: 700px; background: radial-gradient(50% 60% at 50% 0%, rgba(255,250,230,.75), transparent 70%); }
+  #sign { position: absolute; left: 0; right: 0; top: 70px; text-align: center; font-size: 76px; font-weight: 900; letter-spacing: .25em; color: #2b2b2b; }
+  #sign small { display: block; font-size: 26px; letter-spacing: .5em; color: #8a8378; margin-top: 4px; }
+  .rail { position: absolute; left: 20px; right: 20px; height: 14px; background: linear-gradient(#bfbfbf, #7b7b7b); border-radius: 7px; box-shadow: 0 6px 10px rgba(0,0,0,.2); }
+  .hj { position: absolute; width: 220px; height: 236px; }
+  .hj .hook { position: absolute; left: 96px; top: -22px; width: 28px; height: 30px; border: 6px solid #777; border-bottom: none; border-radius: 14px 14px 0 0; }
+  .tag { position: absolute; width: 124px; height: 78px; background: #fffdf6; border-radius: 8px 8px 8px 8px; color: #111; font-weight: 900; font-size: 36px; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 8px rgba(0,0,0,.25); transform-origin: 50% -30px; }
+  .tag::before { content: ""; position: absolute; left: 10px; top: 32px; width: 12px; height: 12px; border-radius: 50%; background: #d9d4cc; }
+  .tag::after { content: ""; position: absolute; left: 14px; top: -30px; width: 2px; height: 66px; background: #555; transform: rotate(-20deg); transform-origin: 0 100%; }
+  .shelf { position: absolute; height: 18px; background: linear-gradient(#8a6a4a, #5b4330); border-radius: 4px; }
+  .fold { position: absolute; height: 36px; border-radius: 6px; box-shadow: inset 0 -6px 0 rgba(0,0,0,.15); }
+
+  /* ---- personnages ---- */
+  .person { position: absolute; width: 500px; height: 1000px; }
+  .person svg { width: 500px; height: 1000px; overflow: visible; }
+
+  /* ---- bulles ---- */
+  .bub { position: absolute; max-width: 900px; background: #fff; color: #111; font-size: 50px; font-weight: 800; line-height: 1.15; padding: 32px 42px; border-radius: 44px; box-shadow: 0 20px 40px rgba(0,0,0,.35); z-index: 60; display: none; }
+  .bub b { color: #2f9e2a; } .bub .red { color: #d43c3c; }
+  .bub .who { position: absolute; top: -30px; left: 36px; font-size: 26px; font-weight: 900; letter-spacing: .12em; background: var(--g); color: #000; padding: 6px 18px; border-radius: 30px; }
+  .bub.tail::after { content: ""; position: absolute; bottom: -38px; left: var(--tx, 150px); border: 22px solid transparent; border-top: 34px solid #fff; }
+
+  #notif { position: absolute; left: 70px; right: 70px; top: 90px; background: rgba(28,30,34,.94); border-radius: 40px; padding: 30px 38px; display: flex; gap: 28px; align-items: center; box-shadow: 0 30px 60px rgba(0,0,0,.35); z-index: 70; }
+  #notif .ic { width: 100px; height: 100px; border-radius: 24px; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; flex: none; color: #111; }
+  #notif .ic .m { background: #e1303a; color: #fff; width: 100%; text-align: center; font-size: 20px; font-weight: 900; border-radius: 24px 24px 0 0; padding: 4px 0; }
+  #notif .ic .d { font-size: 46px; font-weight: 900; }
+  #notif .a { font-size: 28px; color: #aaa; font-weight: 700; }
+  #notif .b { font-size: 40px; font-weight: 800; margin-top: 4px; }
+
+  .qm { position: absolute; font-size: 130px; font-weight: 900; color: #e1303a; -webkit-text-stroke: 4px #fff; z-index: 55; }
+  #bulb { position: absolute; font-size: 170px; z-index: 56; filter: drop-shadow(0 0 40px rgba(255,230,90,.9)); }
+
+  /* nuage de pensée */
+  #cloud { position: absolute; left: 50px; right: 50px; top: 110px; height: 840px; z-index: 65; }
+  #cloud .body { position: absolute; inset: 0; background: #fff; border-radius: 120px; box-shadow: 0 30px 80px rgba(0,0,0,.35); }
+  #cloud .bump { position: absolute; background: #fff; border-radius: 50%; }
+  #cloud .in { position: absolute; inset: 40px 40px; color: #111; text-align: center; display: flex; flex-direction: column; align-items: center; }
+  #cloud .logo { width: 330px; height: 185px; background: #0a0a0a; border-radius: 28px; display: flex; align-items: center; justify-content: center; }
+  #cloud .logo img { width: 280px; }
+  #cloud .off { margin-top: 22px; background: var(--g); color: #000; font-size: 46px; white-space: nowrap; font-weight: 900; padding: 16px 34px; border-radius: 24px; line-height: 1.05; }
+  #cloud .js { display: flex; gap: 10px; margin-top: 26px; }
+  #cloud .js .j { width: 290px; text-align: center; position: relative; }
+  #cloud .js .j svg { width: 270px; height: 290px; }
+  #cloud .js .lb { font-size: 32px; font-weight: 900; margin-top: -6px; }
+  #cloud .js .free { position: absolute; top: 10px; right: 6px; background: #e1303a; color: #fff; font-size: 26px; font-weight: 900; padding: 6px 14px; border-radius: 20px; transform: rotate(8deg); }
+  #cloud .pr { margin-top: 56px; font-size: 40px; font-weight: 800; color: #333; }
+  .puff { position: absolute; background: #fff; border-radius: 50%; z-index: 64; box-shadow: 0 10px 20px rgba(0,0,0,.2); }
+
+  /* ---- anniversaire ---- */
+  #party { background: linear-gradient(180deg, #2a1748 0%, #3b1f5e 60%, #24123b 60.2%, #1a0d2b 100%); }
+  .balloon { position: absolute; width: 150px; height: 185px; border-radius: 50% 50% 48% 48%; }
+  .balloon::after { content: ""; position: absolute; left: 74px; top: 185px; width: 2px; height: 260px; background: rgba(255,255,255,.4); }
+  #pennants { position: absolute; left: 0; right: 0; top: 140px; height: 200px; }
+  .pen { position: absolute; width: 90px; height: 110px; clip-path: polygon(0 0, 100% 0, 50% 100%); display: flex; justify-content: center; padding-top: 14px; font-size: 42px; font-weight: 900; color: #fff; }
+  #table { position: absolute; left: -40px; right: -40px; top: 1560px; bottom: -40px; background: linear-gradient(#f2e6d8, #d9c8b4); border-top: 10px solid #fff; }
+  #gift { position: absolute; left: 330px; top: 1330px; width: 420px; height: 260px; z-index: 8; }
+  #gift .bx { position: absolute; inset: 0; background: linear-gradient(90deg, #e1303a, #b81c28); border-radius: 12px; }
+  #gift .rv { position: absolute; left: 180px; top: 0; bottom: 0; width: 60px; background: #f5c400; }
+  #glid { position: absolute; left: -20px; right: -20px; top: -70px; height: 80px; background: linear-gradient(90deg, #ef3b46, #c42330); border-radius: 12px; z-index: 9; }
+  #glid .rv { position: absolute; left: 200px; top: 0; bottom: 0; width: 60px; background: #f5c400; }
+  #glid .bow { position: absolute; left: 160px; top: -70px; width: 140px; height: 80px; }
+  #giftj { position: absolute; left: 340px; top: 1010px; width: 400px; height: 430px; z-index: 7; }
+  .conf { position: absolute; width: 20px; height: 34px; z-index: 50; }
+  #nextday { position: absolute; inset: 0; background: #000; display: none; align-items: center; justify-content: center; font-size: 80px; font-weight: 900; z-index: 85; }
+
+  /* ---- fin ---- */
+  #end { background: radial-gradient(120% 70% at 50% 40%, #16201a 0%, #070807 60%, #000 100%); flex-direction: column; align-items: center; justify-content: center; }
+  #end .q { font-size: 80px; font-weight: 900; text-align: center; line-height: 1.05; text-transform: uppercase; }
+  #end img { width: 600px; margin-top: 70px; }
+  #end .off { margin-top: 50px; background: var(--g); color: #000; font-size: 58px; font-weight: 900; padding: 22px 44px; border-radius: 26px; text-align: center; line-height: 1.1; }
+  #end .pr { margin-top: 34px; font-size: 46px; font-weight: 800; color: #ddd; }
+  #end .cta { margin-top: 60px; border: 5px solid var(--g); color: var(--g); font-size: 52px; font-weight: 900; padding: 30px 70px; border-radius: 120px; text-transform: uppercase; }
+
+  #vignette { position: absolute; inset: 0; background: radial-gradient(90% 60% at 50% 50%, transparent 60%, rgba(0,0,0,.55) 100%); z-index: 90; pointer-events: none; }
+  #grain { position: absolute; inset: 0; opacity: .05; z-index: 91; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='240' height='240' filter='url(%23n)'/></svg>"); }
+  #fade { position: absolute; inset: 0; background: #000; z-index: 95; }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- BOUTIQUE -->
+  <div class="scene" id="S1">
+    <div class="world" id="W1">
+      <div id="shopbg"></div>
+      <div class="spot" style="left:-40px"></div><div class="spot" style="left:330px"></div><div class="spot" style="left:700px"></div>
+      <div id="sign">FOOT STORE<small>MAILLOTS OFFICIELS</small></div>
+      <div id="racks"></div>
+      <div class="person" id="rayan" style="left:290px; top:1000px"></div>
+    </div>
+    <div id="notif"><div class="ic"><div class="m">DÉC.</div><div class="d">7</div></div><div><div class="a">RAPPEL · demain</div><div class="b">🎂 Anniversaire de Mehdi</div></div></div>
+    <div class="qm" id="q1">?</div><div class="qm" id="q2">?</div><div class="qm" id="q3">?</div>
+    <div id="bulb">💡</div>
+    <div class="puff" id="pf1" style="width:60px;height:60px"></div><div class="puff" id="pf2" style="width:100px;height:100px"></div>
+    <div id="cloud">
+      <div class="body"></div>
+      <div class="in">
+        <div class="logo"><img src="logo-ultragoal.png" alt="UltraGoal"></div>
+        <div class="off">2 achetés = le 3ème OFFERT 🎁</div>
+        <div class="js" id="cj"></div>
+        <div class="pr">Maillots dès <b class="green" style="color:#1f8a3a">29,90 €</b></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ANNIVERSAIRE -->
+  <div class="scene" id="party">
+    <div class="world" id="W2">
+      <div id="pennants"></div>
+      <div id="balloons"></div>
+      <div class="person" id="mehdi" style="left:290px; top:700px"></div>
+      <div id="giftj"></div>
+      <div id="table"></div>
+      <div id="gift"><div class="bx"></div><div class="rv"></div><div id="glid"><div class="rv"></div>
+        <svg class="bow" viewBox="0 0 140 80"><ellipse cx="40" cy="45" rx="40" ry="26" fill="#f5c400"/><ellipse cx="100" cy="45" rx="40" ry="26" fill="#f5c400"/><circle cx="70" cy="55" r="18" fill="#e0a800"/></svg></div></div>
+    </div>
+    <div id="confs"></div>
+  </div>
+
+  <!-- FIN -->
+  <div class="scene" id="end">
+    <div class="q">Le cadeau parfait,<br><span class="green">sans te ruiner.</span></div>
+    <img src="logo-ultragoal.png" alt="UltraGoal" />
+    <div class="off">2 maillots achetés<br>= le 3ème OFFERT 🎁</div>
+    <div class="pr">Maillots dès <span class="green">29,90 €</span> · flocage perso</div>
+    <div class="cta" id="cta">Commande sur UltraGoal</div>
+  </div>
+
+  <div id="bubs"></div>
+  <div id="nextday">Le lendemain… 🎂</div>
+  <div id="vignette"></div><div id="grain"></div><div id="fade"></div>
+</div>
+
+<script>
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const lerp = (a, b, k) => a + (b - a) * k;
+const eOut = k => 1 - Math.pow(1 - k, 3);
+const eInOut = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+const eBack = k => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2); };
+const $ = id => document.getElementById(id);
+const css = (el, o) => Object.assign(el.style, o);
+const win = (t, a, b, fi = .25, fo = .25) => Math.min(seg(t, a, a + fi), 1 - seg(t, b - fo, b));
+const keyed = (t, keys) => { let c = keys[0].slice(1); for (let i = 0; i < keys.length - 1; i++) { const [ta, ...a] = keys[i], [tb, ...b] = keys[i + 1]; if (t >= ta) { const k = eInOut(seg(t, ta, tb)); c = a.map((v, j) => lerp(v, b[j], k)); } } return c; };
+
+/* ---------- maillots (designs génériques) ---------- */
+const BODY = "M190,40 L120,62 L20,165 L92,250 L140,212 L140,590 L420,590 L420,212 L468,250 L540,165 L440,62 L370,40 Q280,100 190,40 Z";
+let jid = 0;
+function jersey(j, name = "", num = "") {
+  const id = "j" + (jid++);
+  const pat = { vstripes: () => [0,1,2,3,4,5,6].map(i => `<rect x="${40 + i * 80}" width="40" height="600" fill="${j.a}"/>`).join(""),
+    hoops: () => [0,1,2,3,4].map(i => `<rect y="${170 + i * 90}" width="560" height="44" fill="${j.a}"/>`).join(""),
+    sash: () => `<polygon points="120,80 220,40 470,590 370,590" fill="${j.a}"/>`, center: () => `<rect x="235" width="90" height="600" fill="${j.a}"/>`,
+    half: () => `<rect x="280" width="280" height="600" fill="${j.a}"/>`, plain: () => `<rect x="140" y="540" width="280" height="50" fill="${j.a}"/>` }[j.p]();
+  return `<svg viewBox="0 0 560 600" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;overflow:visible">
+    <defs><clipPath id="c${id}"><path d="${BODY}"/></clipPath><linearGradient id="s${id}" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".3"/><stop offset=".3" stop-color="#fff" stop-opacity=".08"/><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient></defs>
+    <g clip-path="url(#c${id})"><rect width="560" height="600" fill="${j.base}"/>${pat}<polygon points="20,165 92,250 104,236 34,150" fill="${j.b}"/><polygon points="540,165 468,250 456,236 526,150" fill="${j.b}"/><rect width="560" height="600" fill="url(#s${id})"/></g>
+    <path d="M190,40 Q280,100 370,40 L352,34 Q280,82 208,34 Z" fill="${j.b}"/>
+    <text x="280" y="210" text-anchor="middle" font-family="Inter Display" font-weight="900" font-size="60" letter-spacing="6" fill="${j.num}">${name}</text>
+    <text x="280" y="440" text-anchor="middle" font-family="Inter Display" font-weight="900" font-size="230" fill="${j.num}">${num}</text>
+    <path d="${BODY}" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="4"/></svg>`;
+}
+const JS = [
+  { base: "#ffffff", a: "#d4af37", b: "#1a1a1a", p: "plain", num: "#1a1a1a" }, { base: "#14532d", a: "#7ed957", b: "#fff", p: "center", num: "#fff" },
+  { base: "#5b2a86", a: "#f5c400", b: "#f5c400", p: "vstripes", num: "#f5c400" }, { base: "#d10a1e", a: "#111", b: "#fff", p: "hoops", num: "#fff" },
+  { base: "#1b3fa0", a: "#fff", b: "#e1303a", p: "sash", num: "#fff" }, { base: "#f28c1a", a: "#111", b: "#fff", p: "half", num: "#111" },
+  { base: "#111111", a: "#fff", b: "#d4af37", p: "vstripes", num: "#d4af37" }, { base: "#87ceeb", a: "#fff", b: "#0f2a6b", p: "plain", num: "#0f2a6b" },
+];
+/* portants + étiquettes */
+const TAGS = [];
+let rk = "";
+[[330, ["100 €", "100 €", "110 €", "100 €"]], [720, ["120 €", "100 €", "100 €", "110 €"]]].forEach(([ry, prices], r) => {
+  rk += `<div class="rail" style="top:${ry}px"></div>`;
+  prices.forEach((p, i) => { const x = 40 + i * 260, y = ry + 26;
+    rk += `<div class="hj" style="left:${x}px; top:${y}px"><div class="hook"></div>${jersey(JS[r * 4 + i])}</div>`;
+    rk += `<div class="tag" id="tag${r}${i}" style="left:${x + 140}px; top:${y + 150}px">${p}</div>`;
+    TAGS.push([x + 202, y + 189]); });
+});
+rk += `<div class="shelf" style="left:40px; width:1000px; top:1130px"></div>`;
+for (let i = 0; i < 12; i++) rk += `<div class="fold" style="left:${50 + i * 82}px; width:76px; top:${1094 - (i % 3) * 0}px; background:${JS[i % 8].base}"></div><div class="fold" style="left:${50 + i * 82}px; width:76px; top:1058px; background:${JS[(i + 3) % 8].base}"></div>`;
+$("racks").innerHTML = rk;
+
+/* ---------- personnage (vue de face, bras en cinématique inverse) ---------- */
+function person(p, o) {
+  const top = o.shirt === "hoodie"
+    ? `<g clip-path="url(#${p}cl)"><rect width="560" height="600" fill="${o.color}"/><rect width="560" height="600" fill="url(#${p}sh)"/></g>
+       <path d="M175,40 Q280,150 385,40 Q370,20 280,60 Q190,20 175,40Z" fill="rgba(0,0,0,.18)"/>
+       <line x1="255" y1="95" x2="250" y2="190" stroke="#eee" stroke-width="7" stroke-linecap="round"/><line x1="305" y1="95" x2="310" y2="190" stroke="#eee" stroke-width="7" stroke-linecap="round"/>
+       <path d="M200,380 L360,380 L350,470 L210,470 Z" fill="rgba(0,0,0,.12)"/>`
+    : `<g clip-path="url(#${p}cl)"><rect width="560" height="600" fill="${o.color}"/><rect y="250" width="560" height="40" fill="rgba(255,255,255,.25)"/><rect width="560" height="600" fill="url(#${p}sh)"/></g>
+       <path d="M190,40 Q280,100 370,40 L352,34 Q280,82 208,34 Z" fill="rgba(0,0,0,.25)"/>`;
+  const hair = o.hair === "curly"
+    ? `<g fill="#1a1210">${[150,185,220,255,290,325,350].map((x, i) => `<circle cx="${x}" cy="${110 - Math.sin(i / 6 * Math.PI) * 30}" r="38"/>`).join("")}<circle cx="148" cy="160" r="26"/><circle cx="352" cy="160" r="26"/></g>`
+    : `<path d="M140,195 Q132,70 250,66 Q368,70 360,195 Q350,120 300,112 Q250,135 200,112 Q150,120 140,195Z" fill="#2a1a12"/>`;
+  const hat = o.hat ? `<g transform="translate(250,40) rotate(12)"><polygon points="-60,40 60,40 0,-130" fill="#f5c400"/><polygon points="-30,0 30,0 0,-80" fill="#e1303a" opacity=".8"/><circle cx="0" cy="-132" r="18" fill="#7ed957"/></g>` : "";
+  const arm = s => `<g id="${p}arm${s}"><path id="${p}ap${s}" d="" stroke="${o.sleeve}" stroke-width="66" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle id="${p}hd${s}" r="38" fill="${o.skin}"/></g>`;
+  return `<svg viewBox="0 0 500 1000" xmlns="http://www.w3.org/2000/svg">
+    <defs><linearGradient id="${p}sh" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".3"/><stop offset=".35" stop-color="#fff" stop-opacity=".07"/><stop offset=".65" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>
+      <clipPath id="${p}cl"><path d="${BODY}"/></clipPath></defs>
+    <g id="${p}body"><rect x="212" y="290" width="76" height="90" fill="${o.skin}"/><g transform="translate(-30,330)">${top}</g></g>
+    ${arm("L")}
+    <g id="${p}head">
+      <ellipse cx="143" cy="222" rx="22" ry="32" fill="${o.skin}"/><ellipse cx="357" cy="222" rx="22" ry="32" fill="${o.skin}"/>
+      <ellipse cx="250" cy="210" rx="108" ry="125" fill="${o.skin}"/>${hair}
+      <g id="${p}eL" style="transform-origin:205px 205px"><ellipse cx="205" cy="205" rx="22" ry="19" fill="#fff"/><circle id="${p}pL" cx="205" cy="207" r="11" fill="#1a1a1a"/></g>
+      <g id="${p}eR" style="transform-origin:295px 205px"><ellipse cx="295" cy="205" rx="22" ry="19" fill="#fff"/><circle id="${p}pR" cx="295" cy="207" r="11" fill="#1a1a1a"/></g>
+      <path id="${p}happy" d="M183,208 Q205,190 227,208 M273,208 Q295,190 317,208" stroke="#1a1a1a" stroke-width="7" fill="none" stroke-linecap="round" opacity="0"/>
+      <rect id="${p}bL" x="177" y="165" width="56" height="13" rx="6" fill="#2a1a10" style="transform-origin:205px 171px"/>
+      <rect id="${p}bR" x="267" y="165" width="56" height="13" rx="6" fill="#2a1a10" style="transform-origin:295px 171px"/>
+      <path d="M250,220 Q236,252 254,258" stroke="rgba(0,0,0,.3)" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <path id="${p}mouth" d="" stroke="#3a1010" stroke-width="6" stroke-linejoin="round"/>
+      ${hat}
+    </g>
+    ${arm("R")}
+  </svg>`;
+}
+const SH = { L: [118, 445], R: [382, 445] }, L1 = 190, L2 = 185;
+function arm(p, side, tx, ty) {
+  const [sx, sy] = SH[side]; let dx = tx - sx, dy = ty - sy; let d = Math.hypot(dx, dy); const maxd = L1 + L2 - 2;
+  if (d > maxd) { tx = sx + dx / d * maxd; ty = sy + dy / d * maxd; dx = tx - sx; dy = ty - sy; d = maxd; }
+  const a = Math.atan2(dy, dx), b = Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1));
+  // des deux solutions, garder le coude le plus vers l'extérieur
+  const e1 = [sx + L1 * Math.cos(a + b), sy + L1 * Math.sin(a + b)], e2 = [sx + L1 * Math.cos(a - b), sy + L1 * Math.sin(a - b)];
+  const [ex, ey] = (side === "R") === (e1[0] > e2[0]) ? e1 : e2;
+  $(p + "ap" + side).setAttribute("d", `M${sx},${sy} L${ex},${ey} L${tx},${ty}`);
+  $(p + "hd" + side).setAttribute("cx", tx); $(p + "hd" + side).setAttribute("cy", ty);
+}
+function face(p, s) {
+  const y = 290, c = s.smile, o = s.talk, w = s.round ? 30 : 52;
+  const top = s.round ? y - o * .6 - 8 : y + c * .4;
+  $(p + "mouth").setAttribute("d", `M${250 - w},${y} Q250,${top} ${250 + w},${y} Q250,${y + c + o * 2 + (s.round ? 26 : 0)} ${250 - w},${y} Z`);
+  $(p + "mouth").setAttribute("fill", o > 1 || s.round ? "#5a1a1a" : "none");
+  const sc = s.wide ? 1.2 : 1;
+  ["L", "R"].forEach((side, i) => {
+    css($(p + "e" + side), { transform: `scale(${sc}, ${sc * (1 - s.blink)})`, opacity: s.happy ? 0 : 1 });
+    $(p + "p" + side).setAttribute("cx", (i ? 295 : 205) + s.look[0] * 9); $(p + "p" + side).setAttribute("cy", 207 + s.look[1] * 7);
+    css($(p + "b" + side), { transform: `translateY(${-s.brow}px) rotate(${(i ? -1 : 1) * s.browTilt}deg)` });
+  });
+  $(p + "happy").setAttribute("opacity", s.happy ? 1 : 0);
+  css($(p + "head"), { transform: `translate(${s.headX || 0}px, ${s.bob || 0}px) rotate(${s.tilt || 0}deg)`, transformOrigin: "250px 330px" });
+  css($(p + "body"), { transform: `translateY(${s.breath || 0}px)` });
+}
+$("rayan").innerHTML = person("R", { skin: "#c68a5e", color: "#c2410c", sleeve: "#c2410c", shirt: "hoodie", hair: "short" });
+$("mehdi").innerHTML = person("M", { skin: "#e0b48e", color: "#1e40af", sleeve: "#e0b48e", shirt: "tee", hair: "curly", hat: true });
+
+/* nuage : 3 maillots */
+$("cj").innerHTML = [["MEHDI", "10", JS[1], ""], ["RAYAN", "7", JS[4], ""], ["RAYAN", "9", JS[5], "OFFERT"]]
+  .map(([n, nb, j, f]) => `<div class="j">${jersey(j, n, nb)}<div class="lb">${n === "MEHDI" ? "🎁 Pour Mehdi" : "Pour moi"}</div>${f ? `<div class="free">${f}</div>` : ""}</div>`).join("");
+const bumps = [[60, -60, 200], [260, -90, 240], [500, -80, 230], [720, -50, 200], [-50, 300, 180], [880, 320, 190], [140, 700, 200], [420, 720, 220], [690, 700, 200]];
+bumps.forEach(([x, y, r]) => { const d = document.createElement("div"); d.className = "bump"; css(d, { left: x + "px", top: y + "px", width: r + "px", height: r + "px" }); $("cloud").insertBefore(d, $("cloud").querySelector(".in")); });
+
+/* anniversaire : fanions, ballons, maillot cadeau */
+$("pennants").innerHTML = "JOYEUX ANNIV".split("").map((ch, i) => `<div class="pen" style="left:${45 + i * 85}px; top:${Math.sin(i / 11 * Math.PI) * 50}px; background:${["#e1303a", "#f5c400", "#7ed957", "#38bdf8"][i % 4]}">${ch.trim()}</div>`).join("");
+const BAL = [[40, 420, "#e1303a"], [830, 380, "#7ed957"], [120, 700, "#f5c400"], [880, 680, "#38bdf8"]];
+$("balloons").innerHTML = BAL.map(([x, y, c], i) => `<div class="balloon" id="bal${i}" style="left:${x}px; top:${y}px; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.55), transparent 30%), ${c}"></div>`).join("");
+$("giftj").innerHTML = jersey(JS[1], "MEHDI", "10");
+const confs = []; let seed = 9; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+for (let i = 0; i < 80; i++) { const d = document.createElement("div"); d.className = "conf"; d.style.background = ["#7ed957", "#fff", "#e1303a", "#38bdf8", "#f5c400"][i % 5]; $("confs").appendChild(d); confs.push({ d, x: 540 + (rnd() - .5) * 300, vx: (rnd() - .5) * 1400, vy: -1300 - rnd() * 900, r: rnd() * 720 }); }
+
+/* ---------- dialogue + voix ---------- */
+const VOICE = /*VOICE*/{"R1": [0.29, 0.75, 1.0, 0.97, 0.87, 0.8, 1.0, 1.0, 1.0, 0.95, 0.63, 0.17, 0.03, 0.01, 0.06, 0.22, 0.26, 0.62, 0.83, 0.56, 0.83, 0.69, 0.65, 0.84, 0.8, 0.74, 0.68, 0.67, 0.41, 0.17, 0.32, 0.43, 0.28, 1.0, 0.81, 0.73, 0.74, 0.41, 0.33, 0.55, 0.84, 0.74, 0.77, 0.94, 0.94, 0.86, 0.5, 0.39, 0.59, 0.79, 0.71, 0.4, 0.09, 0.07, 0.02, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.0, 0.01, 0.05, 0.75, 0.96, 0.66, 0.96, 1.0, 0.83, 0.73, 0.82, 0.84, 0.88, 0.99, 0.81, 0.11, 0.05, 0.79, 0.72, 0.34, 0.27, 0.24, 0.73, 0.64, 0.85, 0.81, 0.74, 0.67, 0.56, 0.47, 0.37, 0.11, 0.03, 0.01, 0.0, 0.01, 0.05, 0.79, 0.76, 0.76, 1.0, 0.92, 0.95, 0.88, 0.97, 0.79, 0.65, 0.25], "R2": [0.37, 0.43, 1.0, 0.84, 0.72, 0.58, 0.19, 0.02, 0.05, 0.97, 1.0, 1.0, 0.84, 0.83, 0.84, 0.84, 0.73, 0.55, 0.3, 0.04, 0.01, 0.0, 0.0, 0.0, 0.03, 0.13, 0.32, 0.76, 0.74, 0.42, 0.12, 0.35, 0.87, 0.79, 0.8, 0.65, 0.57, 0.93, 0.96, 0.8, 0.67, 0.58, 0.45, 0.3, 0.23, 0.15, 0.35, 0.53, 0.53, 0.19, 0.08], "R3": [0.65, 0.89, 0.66, 0.67, 0.67, 0.97, 0.87, 0.55, 0.72, 0.6, 0.48, 0.85, 0.99, 0.86, 0.81, 0.76, 1.0, 1.0, 0.94, 0.66, 0.26, 0.04, 0.03, 0.61, 1.0, 0.92, 0.75, 0.44, 0.62, 0.57, 0.56, 0.86, 0.61, 0.39, 0.18, 0.06, 0.01, 0.0, 0.0, 0.0, 0.01, 0.01, 0.02, 0.02, 0.02, 0.01, 0.01, 0.04, 0.23, 0.41, 0.69, 0.89, 0.69, 0.72, 0.89, 0.86, 0.23, 0.18, 0.51, 1.0, 0.17, 0.26, 0.77, 0.88, 0.91, 0.69, 0.38, 0.67, 0.71, 1.0, 0.86, 0.75, 0.72, 0.64, 0.37, 0.14, 0.07, 0.07], "R4": [0.73, 0.86, 0.8, 0.66, 0.78, 0.89, 0.9, 0.78, 0.39, 0.29, 0.63, 0.55, 0.75, 0.61, 0.63, 0.82, 0.84, 0.7, 0.48, 0.09, 0.23, 0.52, 0.92, 0.95, 0.46, 0.06, 0.4, 0.85, 1.0, 0.71, 0.91, 1.0, 1.0, 0.97, 0.78, 0.81, 0.83, 0.62, 0.46, 0.26, 0.05, 0.02, 0.02, 0.03, 0.02, 0.01, 0.01, 0.05, 0.04, 0.01, 0.01, 0.02, 0.04, 0.69, 0.8, 0.89, 1.0, 1.0, 0.99, 0.94, 0.63, 1.0, 0.97, 0.98, 0.94, 0.66, 0.16, 0.02, 0.01, 0.01, 0.0, 0.0, 0.0, 0.01, 0.01, 0.01, 0.01, 0.01, 0.0, 0.0, 0.01, 0.49, 0.73, 0.62, 0.45, 0.4, 0.43, 0.6, 1.0, 1.0, 1.0, 0.97, 0.34, 0.04, 0.04, 0.14, 0.71, 0.68, 0.62, 0.38, 0.39, 0.6, 0.67, 0.44, 0.56, 0.79, 0.71, 0.6, 0.48, 0.51, 0.41, 0.59, 0.73, 0.8, 0.83, 0.86, 0.78, 0.58, 0.36], "R5": [0.71, 0.93, 1.0, 1.0, 1.0, 0.83, 0.64, 1.0, 0.96, 0.92, 0.74, 0.19, 0.05, 0.0, 0.0, 0.0, 0.01, 0.48, 0.83, 0.6, 0.2, 0.15, 0.47, 0.56, 0.79, 0.59, 0.34, 0.59, 0.81, 0.73, 0.53, 0.46, 0.27, 0.1, 0.08, 0.06, 0.01, 0.0, 0.0, 0.0, 0.01, 0.01, 0.01, 0.02, 0.12, 0.48, 0.81, 1.0, 1.0, 0.98, 0.77, 0.72, 0.79, 0.84, 0.76, 0.74, 0.84, 0.86, 0.83, 0.73, 0.77, 0.31, 0.54, 0.75, 0.78, 0.42, 0.45, 0.51, 0.48, 0.27, 0.06, 0.01, 0.22, 0.86, 0.78, 0.69, 0.58, 0.19, 0.02, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.23, 0.55, 0.53, 0.09, 0.08, 0.26, 0.72, 0.71, 0.84, 0.78, 0.68, 0.34, 0.45, 0.83, 0.8, 0.67, 0.74, 0.64, 0.64, 0.2, 0.2, 0.32, 0.57, 0.56, 0.48, 0.36, 0.23, 0.18], "R6": [0.5, 0.78, 0.67, 0.24, 0.07, 0.59, 0.83, 0.82, 0.9, 0.73, 0.82, 1.0, 0.91, 0.8, 0.47, 0.57, 0.8, 0.76, 0.76, 0.7, 0.58, 0.24, 0.01, 0.01, 0.01, 0.01, 0.01, 0.0, 0.0, 0.0, 0.0, 0.01, 0.32, 0.61, 0.8, 0.72, 0.46, 0.44, 0.54, 0.82, 1.0, 1.0, 1.0, 0.45, 0.12, 0.07, 0.24, 0.83, 0.69, 0.74, 0.75, 0.65, 0.86, 0.84, 0.73, 0.75, 0.59, 0.47, 0.27], "R7": [0.13, 0.83, 0.83, 1.0, 0.89, 1.0, 0.89, 0.79, 0.82, 0.55, 0.83, 0.83, 0.75, 0.75, 0.81, 0.65, 0.74, 0.82, 0.7, 0.36, 0.24, 0.47, 0.46, 0.6, 0.93, 0.78, 0.69, 0.63, 0.58, 0.63, 0.51, 0.35, 0.14, 0.03, 0.0, 0.02, 0.61, 0.67, 0.99, 1.0, 0.85, 0.37, 0.45, 0.83, 0.89, 0.82, 0.55, 0.16], "M1": [0.15, 0.38, 0.45, 0.24, 0.12, 0.53, 0.9, 1.0, 0.81, 0.57, 0.59, 0.88, 0.94, 0.97, 0.91, 0.9, 0.84, 0.46, 0.33, 0.09, 0.05, 0.64, 0.89, 0.9, 0.94, 1.0, 1.0, 1.0, 0.64, 0.42, 0.62, 0.59, 0.53, 0.47, 0.8, 0.77, 0.39, 0.47, 0.58, 0.67, 0.74, 0.77, 0.64, 0.6, 0.5, 0.36, 0.26, 0.13, 0.07, 0.05, 0.04, 0.03, 0.02, 0.01, 0.0, 0.0, 0.0, 0.01, 0.01, 0.02, 0.02, 0.02], "V1": [0.73, 1.0, 1.0, 0.61, 0.13, 0.43, 0.8, 0.92, 0.84, 0.3, 0.08, 0.64, 0.98, 0.82, 0.77, 0.73, 0.59, 0.64, 0.59, 0.57, 0.44, 0.4, 0.07, 0.02, 0.01, 0.0, 0.0, 0.01, 0.49, 0.82, 1.0, 1.0, 1.0, 1.0, 1.0, 0.81, 0.78, 0.85, 0.87, 0.75, 0.78, 0.83, 0.77, 0.8, 0.74, 0.78, 0.51, 0.59, 0.84, 0.73, 0.6, 0.45, 0.59, 0.55, 0.37, 0.03, 0.05, 0.25, 0.84, 0.69, 0.69, 0.51, 0.18, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.0, 0.0, 0.0, 0.05, 0.48, 0.7, 0.61, 0.11, 0.16, 0.43, 0.76, 0.81, 0.85, 0.86, 0.64, 0.38, 0.73, 0.85, 0.63, 0.75, 0.69, 0.64, 0.23, 0.16, 0.2, 0.64, 0.55, 0.46, 0.45, 0.33, 0.25, 0.16]}/*END*/;
+// who: R = Rayan (bouche animée en boutique), R7 = Rayan hors champ, M = Mehdi, V = voix off
+const LINES = [
+  { id: "R1", who: "R", v: 0.7, a: .6, b: 5.0, pos: [70, 820, 300], html: "Demain, c'est l'anniv de Mehdi… Je vais lui offrir un <b>maillot</b> !" },
+  { id: "R2", who: "R", v: 6.0, a: 5.9, b: 8.0, pos: [70, 1520, 0], html: "<span class='red'>100 €</span> ?! C'est une blague. 😳" },
+  { id: "R3", who: "R", v: 8.6, a: 8.5, b: 11.4, pos: [70, 1520, 0], html: "Et celui-là aussi… C'est <span class='red'>beaucoup trop cher</span> ! 😩" },
+  { id: "R4", who: "R", v: 11.8, a: 11.7, b: 15.9, pos: [70, 1570, 0], html: "Bon… il doit y avoir mieux. 🤔" },
+  { id: "R5", who: "R", v: 16.6, a: 16.5, b: 20.5, pos: [70, 1570, 0], html: "Mais oui, <b>UltraGoal</b> ! 2 maillots achetés, le <b>3ème offert</b> !" },
+  { id: "R6", who: "R", v: 20.7, a: 20.6, b: 22.9, pos: [70, 1570, 0], html: "Un pour Mehdi… et <b>deux pour moi</b> ! 😁" },
+  { id: "R7", who: "X", v: 24.4, a: 24.3, b: 26.3, pos: [70, 300, 0], html: "Joyeux anniversaire, Mehdi ! 🎉", name: "RAYAN" },
+  { id: "M1", who: "M", v: 27.2, a: 27.1, b: 29.8, pos: [70, 420, 330], html: "Trop bien, merci frère ! 🔥", name: "MEHDI" },
+];
+LINES.forEach(l => { const d = document.createElement("div"); d.className = "bub" + (l.pos[2] ? " tail" : ""); d.innerHTML = `<span class="who">${l.name || "RAYAN"}</span>${l.html}`;
+  css(d, { left: l.pos[0] + "px", top: l.pos[1] + "px", "--tx": l.pos[2] + "px" }); d.style.setProperty("--tx", l.pos[2] + "px"); $("bubs").appendChild(d); l.el = d; });
+const talkAmp = (t, who) => { for (const l of LINES) { if (l.who !== who) continue; const e = VOICE[l.id] || [], i = Math.round((t - l.v) * 30); if (i >= 0 && i < e.length) return 16 * e[i]; } return 0; };
+const blink = (t, o) => { const q = (t + o) % 3.4; return q < .12 ? Math.sin(q / .12 * Math.PI) : 0; };
+
+/* ---------- timeline ---------- */
+const S1 = [0, 23.0], NEXT = [23.0, 24.2], S2 = [24.0, 30.2], END = [30.2, 36];
+window.DURATION = 36;
+const CAM1 = [[0, 540, 960, 1], [5.2, 540, 960, 1], [5.8, TAGS[1][0], TAGS[1][1] + 30, 2.7], [8.1, TAGS[1][0], TAGS[1][1] + 30, 2.8], [8.7, TAGS[2][0], TAGS[2][1] + 30, 2.7], [11.2, TAGS[2][0], TAGS[2][1] + 30, 2.8], [11.8, 540, 1180, 1.3], [15.9, 540, 1180, 1.32], [16.5, 540, 960, 1], [23, 540, 960, 1.04]];
+
+window.render = function (t) {
+  /* ---- boutique ---- */
+  const v1 = win(t, ...S1, .01, .4); css($("S1"), { display: v1 > 0 ? "block" : "none" });
+  if (v1 > 0) {
+    const [fx, fy, z] = keyed(t, CAM1);
+    css($("W1"), { transform: `translate(540px, 960px) scale(${z}) translate(${-fx}px, ${-fy}px)` });
+    // étiquettes qui se balancent
+    for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) { const hit = (r === 0 && i === 1) ? Math.max(0, 1 - Math.abs(t - 6.0) * 1.2) : (r === 0 && i === 2) ? Math.max(0, 1 - Math.abs(t - 8.7) * 1.2) : 0;
+      css($(`tag${r}${i}`), { transform: `rotate(${Math.sin(t * 1.7 + i + r * 2) * 3 + Math.sin(t * 14) * 12 * hit}deg) scale(${1 + hit * .12})` }); }
+    // humeur de Rayan
+    let m = { smile: 8, brow: 0, browTilt: 0, wide: false, round: false, happy: false, look: [-.4, -1] };
+    if (t > 0.6 && t < 5.2) m = { ...m, smile: 14, look: [.2, 0] };
+    if (t > 5.8 && t < 8.3) m = { ...m, wide: true, round: true, brow: 16, smile: 0, look: [-.5, -1] };
+    if (t > 8.3 && t < 11.5) m = { ...m, smile: -16, browTilt: -14, brow: 4, look: [.5, -1] };
+    if (t > 11.5 && t < 15.9) m = { ...m, smile: -4, browTilt: 10, brow: 8, look: [.8, -.9] };
+    if (t > 15.9 && t < 16.5) m = { ...m, wide: true, brow: 18, smile: 20, look: [0, -1] };
+    if (t > 16.5) m = { ...m, smile: 24, brow: 6, look: [.6, -.8] };
+    if (t > 21.3 && t < 22.8) m = { ...m, happy: true, smile: 30 };
+    const talking = talkAmp(t, "R");
+    face("R", { ...m, talk: talking, blink: m.happy ? 0 : blink(t, .5), headX: Math.sin(t * .8) * 4, tilt: (t > 11.5 && t < 15.9 ? -6 : 0) + (talking ? Math.sin(t * 4) * 2 : 0), bob: talking ? Math.sin(t * 9) * 3 : 0, breath: Math.sin(t * 1.6) * 3 });
+    // bras : repos / grattage de tête / poings levés
+    const rest = { L: [70, 800], R: [430, 800] };
+    const sc = seg(t, 11.6, 12.1) * (1 - seg(t, 15.4, 15.9));
+    const scratch = [350 + Math.sin(t * 22) * 18, 80 + Math.cos(t * 22) * 10];
+    const yay = seg(t, 21.0, 21.35) * (1 - seg(t, 22.6, 22.9));
+    const R = [lerp(lerp(rest.R[0], scratch[0], sc), 470, yay), lerp(lerp(rest.R[1], scratch[1], sc), 130 + Math.sin(t * 12) * 20, yay)];
+    const L = [lerp(rest.L[0], 30, yay), lerp(rest.L[1], 130 + Math.cos(t * 12) * 20, yay)];
+    arm("R", "R", ...R); arm("R", "L", ...L);
+    // notification
+    const nv = win(t, .2, 5.0, .3, .3); const nk = eBack(seg(t, .2, .6)); css($("notif"), { opacity: nv, transform: `translateY(${(1 - nk) * -300}px)` });
+    // points d'interrogation
+    [["q1", 720, 700, 12.0], ["q2", 820, 600, 12.5], ["q3", 650, 560, 13.0]].forEach(([id, x, y, a]) => { const k = eBack(seg(t, a, a + .35)); const o = Math.min(seg(t, a, a + .1), 1 - seg(t, 15.5, 15.9));
+      css($(id), { left: x + "px", top: (y + Math.sin(t * 3 + x) * 12) + "px", opacity: o, transform: `scale(${lerp(.2, 1, k)}) rotate(${Math.sin(t * 2 + x) * 10}deg)` }); });
+    // ampoule
+    const bk = eBack(seg(t, 15.9, 16.25)); css($("bulb"), { left: "460px", top: (520 - bk * 40) + "px", opacity: Math.min(seg(t, 15.9, 16.0), 1 - seg(t, 16.6, 16.9)), transform: `scale(${lerp(.2, 1, bk)})` });
+    // nuage de pensée
+    const ck = eBack(seg(t, 16.6, 17.1)), co = Math.min(seg(t, 16.6, 16.75), 1 - seg(t, 22.6, 22.95));
+    css($("cloud"), { opacity: co, transform: `scale(${lerp(.2, 1, ck)})`, transformOrigin: "70% 100%" });
+    css($("pf1"), { left: "660px", top: "1060px", opacity: co * seg(t, 16.4, 16.5) }); css($("pf2"), { left: "720px", top: "960px", opacity: co * seg(t, 16.5, 16.6) });
+    const cin = $("cloud").querySelector(".in").children;
+    [...cin].forEach((c, i) => { const k = eOut(seg(t, 16.9 + i * .3, 17.3 + i * .3)); css(c, { opacity: k, transform: `translateY(${(1 - k) * 30}px)` }); });
+    [...$("cj").children].forEach((c, i) => { const k = eBack(seg(t, 17.8 + i * .35, 18.2 + i * .35)); const pick = i === 0 ? Math.max(0, 1 - Math.abs(t - 20.9) * 2) : (i > 0 ? Math.max(0, 1 - Math.abs(t - 21.7 - (i - 1) * .3) * 2) : 0);
+      css(c, { opacity: seg(t, 17.8 + i * .35, 17.95 + i * .35), transform: `scale(${lerp(.3, 1, k) * (1 + pick * .12)})` }); });
+  }
+  /* ---- transition « Le lendemain » ---- */
+  const nd = win(t, ...NEXT, .3, .3); css($("nextday"), { display: nd > 0 ? "flex" : "none", opacity: nd });
+  /* ---- anniversaire ---- */
+  const v2 = win(t, ...S2, .3, .4); css($("party"), { display: v2 > 0 ? "block" : "none", opacity: v2 });
+  if (v2 > 0) {
+    const lt = t - S2[0], open = 26.3;
+    css($("W2"), { transform: `translate(540px, 960px) scale(${1 + lt * .012}) translate(-540px, -960px)` });
+    BAL.forEach((b, i) => css($("bal" + i), { transform: `translateY(${Math.sin(t * 1.5 + i) * 14}px) rotate(${Math.sin(t + i) * 4}deg)` }));
+    const g = t - open; const joy = seg(g, 0, .4);
+    let m = { smile: 14, brow: 4, browTilt: 0, wide: false, round: false, happy: false, look: [0, .6] };
+    if (g > 0 && g < .9) m = { ...m, wide: true, round: true, brow: 18, smile: 0, look: [0, 1] };
+    if (g > .9) m = { ...m, smile: 28, brow: 8, happy: t > 29.0 && t < 29.8, look: [0, .3] };
+    face("M", { ...m, talk: talkAmp(t, "M"), blink: m.happy ? 0 : blink(t, 1.2), bob: Math.sin(t * 2) * 3 + (g > 0 ? -Math.abs(Math.sin(g * 6)) * 20 * (1 - seg(g, 2, 3)) : 0), breath: Math.sin(t * 1.6) * 3 });
+    // bras : tiennent le paquet puis se lèvent
+    const hold = { L: [110, 850], R: [390, 850] };
+    arm("M", "L", lerp(hold.L[0], 40, joy), lerp(hold.L[1], 120 + Math.sin(t * 10) * 15, joy)); arm("M", "R", lerp(hold.R[0], 460, joy), lerp(hold.R[1], 120 + Math.cos(t * 10) * 15, joy));
+    const shake = g < 0 && g > -1.4 ? Math.sin(t * 50) * 5 * seg(g, -1.4, -1.0) : 0;
+    css($("gift"), { transform: `translateX(${shake}px)` });
+    const lid = eOut(seg(g, 0, .5)); css($("glid"), { transform: `translate(${lid * 360}px, ${-lid * 700}px) rotate(${lid * 50}deg)`, opacity: 1 - seg(g, .4, .6) });
+    const up = eBack(seg(g, .15, .9)); css($("giftj"), { transform: `translateY(${(1 - up) * 420 - Math.sin(t * 2) * 8 * seg(g, .9, 1.2)}px)`, opacity: seg(g, .1, .25) });
+    confs.forEach(c => { const k = g - .1; if (k <= 0) { c.d.style.display = "none"; return; } c.d.style.display = "block";
+      css(c.d, { left: (c.x + c.vx * k) + "px", top: (1400 + c.vy * k + 1300 * k * k) + "px", transform: `rotate(${c.r + k * 700}deg) scaleX(${Math.cos(k * 12 + c.r)})` }); });
+  }
+  /* ---- bulles ---- */
+  LINES.forEach(l => { const v = win(t, l.a, l.b, .2, .2); const k = eBack(seg(t, l.a, l.a + .3));
+    css(l.el, { display: v > 0 ? "block" : "none", opacity: v, transform: `scale(${lerp(.4, 1, k)})`, transformOrigin: `${l.pos[2] || 100}px 100%` }); });
+  /* ---- fin ---- */
+  const ev = seg(t, END[0], END[0] + .4); css($("end"), { display: ev > 0 ? "flex" : "none", opacity: ev });
+  const lt = t - END[0];
+  [".q", "img", ".off", ".pr"].forEach((s, i) => { const k = eOut(seg(lt, .2 + i * .3, .7 + i * .3)); css($("end").querySelector(s), { opacity: k, transform: `translateY(${(1 - k) * 50}px)` }); });
+  const c = eBack(seg(lt, 1.6, 2.0)); css($("cta"), { opacity: seg(lt, 1.6, 1.75), transform: `scale(${lerp(.4, 1, c) * (1 + Math.sin(Math.max(0, lt - 2) * 6) * .025)})` });
+  css($("fade"), { opacity: Math.max(1 - seg(t, 0, .4), seg(t, 35.4, 36)) });
+};
+if (location.search.includes("play")) { const t0 = performance.now(); (function loop() { render(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(loop); })(); }
+else render(13);
+</script>
+</body>
+</html>
