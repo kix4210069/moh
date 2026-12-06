@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<title>UltraGoal — « Le maillot du match » (vidéo histoire)</title>
+<style>
+  :root { --g: #7ed957; --bk: #0a0a0a; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+  body { font-family: "Inter Display", "Inter", "Noto Color Emoji", sans-serif; color: #fff; }
+  #stage { position: absolute; inset: 0; overflow: hidden; background: #050605; }
+  .layer { position: absolute; inset: 0; display: none; }
+  .abs { position: absolute; }
+  .green { color: var(--g); }
+  .cap { position: absolute; left: 60px; right: 60px; top: 150px; text-align: center; z-index: 50; }
+  .cap .eb { color: var(--g); font-weight: 800; letter-spacing: .3em; font-size: 34px; text-transform: uppercase; }
+  .cap .tx { margin-top: 18px; font-size: 68px; font-weight: 900; line-height: 1.05; }
+  #fade { position: absolute; inset: 0; background: #000; opacity: 0; z-index: 90; }
+  #flash { position: absolute; inset: 0; background: #fff; opacity: 0; z-index: 91; }
+  #vignette { position: absolute; inset: 0; background: radial-gradient(90% 60% at 50% 50%, transparent 55%, rgba(0,0,0,.7) 100%); z-index: 92; }
+  #grain { position: absolute; inset: 0; opacity: .06; z-index: 93; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='240' height='240' filter='url(%23n)'/></svg>"); }
+
+  /* phone */
+  .phone { position: absolute; left: 150px; width: 780px; height: 1380px; top: 430px; border-radius: 90px; background: #111; border: 14px solid #2a2a2e; box-shadow: 0 60px 120px rgba(0,0,0,.7), 0 0 0 3px #444 inset; overflow: hidden; }
+  .phone .notch { position: absolute; top: 18px; left: 50%; width: 220px; height: 56px; margin-left: -110px; background: #000; border-radius: 40px; z-index: 5; }
+  .screen { position: absolute; inset: 0; overflow: hidden; }
+
+  /* chat */
+  #chat { background: #0e1013; }
+  #chat .head { height: 190px; padding: 100px 40px 0; display: flex; align-items: center; gap: 22px; border-bottom: 2px solid #22252a; background: #15181c; }
+  #chat .av { width: 70px; height: 70px; border-radius: 50%; background: linear-gradient(135deg, #7ed957, #2e8b57); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 34px; color: #06210d; }
+  #chat .nm { font-size: 36px; font-weight: 800; }
+  #chat .st { font-size: 24px; color: #8a8f98; }
+  #msgs { padding: 40px 36px; display: flex; flex-direction: column; gap: 22px; }
+  .msg { max-width: 560px; padding: 24px 32px; border-radius: 38px; font-size: 38px; font-weight: 600; line-height: 1.2; transform-origin: left bottom; }
+  .msg.them { background: #262a31; align-self: flex-start; border-bottom-left-radius: 10px; }
+  .msg.me { background: var(--g); color: #07140a; align-self: flex-end; border-bottom-right-radius: 10px; transform-origin: right bottom; }
+  .typing { display: flex; gap: 10px; padding: 30px 34px; }
+  .typing i { width: 16px; height: 16px; border-radius: 50%; background: #07140a; display: block; }
+
+  /* closet */
+  #closet { background: linear-gradient(180deg, #1d1712 0%, #120d09 100%); }
+  .plank { position: absolute; left: 0; right: 0; height: 2px; background: rgba(255,255,255,.05); }
+  #rod { position: absolute; left: 80px; right: 80px; top: 540px; height: 18px; background: linear-gradient(#9a9a9a, #555); border-radius: 9px; }
+  #oldj { position: absolute; left: 290px; top: 520px; width: 500px; height: 620px; transform-origin: 50% 0; }
+  #hanger { position: absolute; left: 520px; top: 500px; width: 40px; height: 60px; border: 8px solid #bbb; border-bottom: none; border-radius: 20px 20px 0 0; }
+  .stamp { position: absolute; font-size: 110px; font-weight: 900; color: #ff4d4d; border: 10px solid #ff4d4d; padding: 6px 34px; border-radius: 18px; text-transform: uppercase; letter-spacing: .02em; }
+  #label { position: absolute; left: 470px; top: 640px; background: #eee; color: #222; font-size: 22px; font-weight: 800; padding: 6px 12px; border-radius: 4px; transform: rotate(-6deg); }
+
+  /* shop */
+  #shop { background: #f4f4f5; color: #111; }
+  #shop .bar { position: absolute; left: 0; right: 0; top: 0; height: 190px; background: #000; display: flex; align-items: flex-end; justify-content: space-between; padding: 0 40px 26px; z-index: 3; }
+  #shop .bar img { height: 70px; }
+  #shop .cart { position: relative; font-size: 52px; }
+  #badge { position: absolute; right: -14px; top: -10px; background: var(--g); color: #000; font-size: 26px; font-weight: 900; width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  #promo { position: absolute; left: 0; right: 0; top: 190px; height: 64px; background: var(--g); color: #000; font-size: 28px; font-weight: 900; display: flex; align-items: center; justify-content: center; letter-spacing: .05em; z-index: 3; }
+  #grid { position: absolute; left: 0; right: 0; top: 254px; padding: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+  .card { background: #fff; border-radius: 26px; padding: 20px; box-shadow: 0 6px 20px rgba(0,0,0,.06); }
+  .card .im { height: 300px; background: #ececee; border-radius: 18px; display: flex; align-items: center; justify-content: center; }
+  .card .im svg { width: 82%; height: 92%; }
+  .card .t { font-size: 24px; font-weight: 700; margin-top: 14px; }
+  .card .p { font-size: 26px; font-weight: 900; color: #1f8a3a; margin-top: 4px; }
+  #pdp { position: absolute; left: 0; right: 0; top: 254px; bottom: 0; background: #fff; padding: 30px 40px; }
+  #pdp .im { height: 560px; background: #ececee; border-radius: 26px; display: flex; align-items: center; justify-content: center; }
+  #pdp .im svg { width: 78%; height: 94%; }
+  #pdp .t { font-size: 38px; font-weight: 900; margin-top: 26px; }
+  #pdp .p { font-size: 40px; font-weight: 900; color: #1f8a3a; }
+  #pdp .fl { margin-top: 20px; font-size: 26px; font-weight: 700; color: #666; }
+  #pdp .inp { margin-top: 10px; height: 80px; border: 3px solid #111; border-radius: 16px; font-size: 38px; font-weight: 800; display: flex; align-items: center; padding: 0 24px; letter-spacing: .08em; }
+  #pdp .caret { width: 4px; height: 44px; background: #111; margin-left: 4px; }
+  #addbtn { margin-top: 26px; height: 100px; background: #000; color: #fff; border-radius: 60px; font-size: 36px; font-weight: 900; display: flex; align-items: center; justify-content: center; text-transform: uppercase; }
+  #toast { position: absolute; left: 40px; right: 40px; top: 290px; background: #111; color: #fff; border-radius: 30px; padding: 30px; font-size: 32px; font-weight: 800; text-align: center; box-shadow: 0 20px 40px rgba(0,0,0,.4); z-index: 6; }
+  #ok { position: absolute; inset: 0; background: #0b0d0b; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 7; }
+  #ok .ck { width: 230px; height: 230px; }
+  #ok .a { font-size: 54px; font-weight: 900; margin-top: 40px; }
+  #ok .b { font-size: 30px; color: #aaa; margin-top: 16px; font-weight: 600; }
+  #finger { position: absolute; width: 110px; height: 110px; border-radius: 50%; background: rgba(255,255,255,.55); border: 4px solid rgba(0,0,0,.25); z-index: 20; margin: -55px 0 0 -55px; }
+  #ripple { position: absolute; width: 110px; height: 110px; border-radius: 50%; border: 6px solid var(--g); z-index: 19; margin: -55px 0 0 -55px; }
+
+  /* time */
+  #time { background: radial-gradient(80% 60% at 50% 45%, #13201a, #040504); }
+  #day { position: absolute; left: 0; right: 0; top: 640px; text-align: center; font-size: 380px; font-weight: 900; letter-spacing: -0.04em; color: var(--g); font-variant-numeric: tabular-nums; }
+  #dayl { position: absolute; left: 0; right: 0; top: 1060px; text-align: center; font-size: 46px; font-weight: 700; color: #aaa; }
+  #notif { position: absolute; left: 90px; right: 90px; top: 1200px; background: rgba(40,44,48,.92); border-radius: 40px; padding: 34px 40px; display: flex; gap: 30px; align-items: center; box-shadow: 0 30px 60px rgba(0,0,0,.6); }
+  #notif .ic { width: 110px; height: 110px; border-radius: 26px; background: #000; display: flex; align-items: center; justify-content: center; flex: none; border: 2px solid #333; }
+  #notif .ic img { width: 90px; }
+  #notif .a { font-size: 30px; color: #aaa; font-weight: 700; }
+  #notif .b { font-size: 42px; font-weight: 800; margin-top: 6px; }
+
+  /* unboxing */
+  #unbox { background: radial-gradient(70% 50% at 50% 60%, #1c2a1f, #050605); }
+  #rays { position: absolute; left: 50%; top: 1150px; width: 2400px; height: 2400px; margin: -1200px 0 0 -1200px; background: repeating-conic-gradient(rgba(126,217,87,.16) 0deg 8deg, transparent 8deg 20deg); border-radius: 50%; -webkit-mask: radial-gradient(circle, #000 10%, transparent 60%); }
+  #newj { position: absolute; left: 240px; width: 600px; height: 640px; top: 700px; }
+  #box { position: absolute; left: 170px; width: 740px; top: 1180px; height: 460px; perspective: 1400px; }
+  #box .body { position: absolute; inset: 0; background: linear-gradient(180deg, #1b1b1d, #0c0c0d); border-radius: 18px; border: 3px solid #2c2c30; display: flex; align-items: center; justify-content: center; }
+  #box .body .band { position: absolute; left: 0; right: 0; top: 150px; height: 70px; background: var(--g); }
+  #box .body img { position: relative; width: 300px; margin-top: 160px; }
+  #lid { position: absolute; left: -20px; right: -20px; top: -40px; height: 90px; background: linear-gradient(#2a2a2d, #151517); border-radius: 18px; border: 3px solid #333; transform-origin: 50% 0; }
+
+  /* stadium */
+  #stad { background: linear-gradient(180deg, #050a18 0%, #0b1730 45%, #0e2a17 46%, #123b1e 100%); }
+  #crowd { position: absolute; left: -40px; right: -40px; top: 520px; height: 420px; background-image: radial-gradient(circle at 50% 50%, rgba(255,255,255,.18) 0 9px, transparent 10px), radial-gradient(circle at 50% 50%, rgba(126,217,87,.25) 0 9px, transparent 10px); background-size: 34px 30px, 46px 38px; background-position: 0 0, 17px 15px; }
+  #pitchS { position: absolute; left: 0; right: 0; top: 885px; height: 600px; }
+  .lightb { position: absolute; top: 260px; width: 700px; height: 700px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,240,.55), transparent 60%); }
+  #score { position: absolute; left: 50%; top: 300px; transform: translateX(-50%); background: rgba(0,0,0,.75); border: 3px solid rgba(255,255,255,.2); border-radius: 22px; padding: 20px 46px; font-size: 64px; font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; z-index: 30; }
+  #score .min { color: var(--g); font-size: 42px; margin-right: 26px; }
+  .fan { position: absolute; width: 470px; height: 900px; }
+  .fan .head { position: absolute; left: 165px; top: 0; width: 140px; height: 165px; border-radius: 50% 50% 46% 46%; }
+  .fan .hair { position: absolute; left: 160px; top: -8px; width: 150px; height: 120px; border-radius: 75px 75px 30px 30px; background: #141010; }
+  .fan .neck { position: absolute; left: 200px; top: 140px; width: 70px; height: 60px; }
+  .fan .shirt { position: absolute; left: 0; top: 120px; width: 470px; height: 504px; }
+  .fan .arm { position: absolute; top: 210px; width: 62px; height: 330px; border-radius: 31px; transform-origin: 50% 20px; }
+  .fan .arm.l { left: 40px; } .fan .arm.r { left: 368px; }
+  #but { position: absolute; left: 0; right: 0; top: 520px; text-align: center; font-size: 270px; font-weight: 900; color: var(--g); letter-spacing: -0.03em; text-shadow: 0 0 60px rgba(126,217,87,.7), 0 10px 0 #0a3d12; z-index: 40; white-space: nowrap; }
+  .conf { position: absolute; width: 22px; height: 36px; z-index: 41; }
+
+  /* end */
+  #G { background: radial-gradient(120% 70% at 50% 40%, #16201a 0%, #070807 60%, #000 100%); flex-direction: column; align-items: center; justify-content: center; }
+  #G .q { font-size: 84px; font-weight: 900; text-align: center; line-height: 1.02; text-transform: uppercase; }
+  #G img { width: 640px; margin-top: 100px; }
+  #G .off { margin-top: 50px; font-size: 44px; font-weight: 800; color: #ddd; text-align: center; }
+  #G .cta { margin-top: 60px; background: var(--g); color: #050505; font-size: 58px; font-weight: 900; padding: 38px 84px; border-radius: 120px; text-transform: uppercase; box-shadow: 0 0 80px rgba(126,217,87,.55); }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- A. Le message -->
+  <div id="A" class="layer" style="background: radial-gradient(80% 60% at 50% 40%, #161b22, #050607);">
+    <div class="cap"><div class="eb">Samedi · 21:04</div><div class="tx">Tout a commencé<br>par un message…</div></div>
+    <div class="phone" id="phA"><div class="notch"></div>
+      <div class="screen" id="chat">
+        <div class="head"><div class="av">Y</div><div><div class="nm">Yanis</div><div class="st">en ligne</div></div></div>
+        <div id="msgs">
+          <div class="msg them">J'ai eu les places pour le match !! 🔥🏟️</div>
+          <div class="msg them">Dans 2 semaines, on y va tous les 3</div>
+          <div class="msg them">T'as un maillot au moins ? 👀</div>
+          <div class="msg me typing" id="typing"><i></i><i></i><i></i></div>
+          <div class="msg me">euh… 😬</div>
+          <div class="msg them">Frère. 💀</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- B. Le vieux maillot -->
+  <div id="B" class="layer" id="closet">
+    <div class="layer" id="closet" style="display:block"></div>
+    <div class="cap"><div class="eb">Dans l'armoire</div><div class="tx">Son seul maillot…</div></div>
+    <div id="rod"></div><div id="hanger"></div>
+    <div id="oldj"></div>
+    <div id="label">TAILLE 10 ANS</div>
+    <div class="stamp" id="sp1" style="left:110px; top:1240px">Trop petit</div>
+    <div class="stamp" id="sp2" style="left:470px; top:1420px">Délavé</div>
+    <div class="stamp" id="sp3" style="left:220px; top:1600px">Troué</div>
+  </div>
+
+  <!-- C. Commande -->
+  <div id="C" class="layer" style="background: radial-gradient(80% 60% at 50% 40%, #13201a, #040504);">
+    <div class="cap"><div class="eb">Pas de panique</div><div class="tx">Direction <span class="green">UltraGoal.</span></div></div>
+    <div class="phone" id="phC"><div class="notch"></div>
+      <div class="screen" id="shop">
+        <div class="bar"><img src="logo-ultragoal.png" alt="UltraGoal"><div class="cart">🛍️<div id="badge">0</div></div></div>
+        <div id="promo">2 ACHETÉS = 3ÈME OFFERT 🎁</div>
+        <div id="grid"></div>
+        <div id="pdp">
+          <div class="im" id="pdpim"></div>
+          <div class="t">Maillot Domicile 2025/26</div>
+          <div class="p">29,90 €</div>
+          <div class="fl">FLOCAGE PERSONNALISÉ</div>
+          <div class="inp"><span id="typed"></span><span class="caret" id="caret"></span></div>
+          <div id="addbtn">Ajouter au panier</div>
+        </div>
+        <div id="toast">🎁 2 achetés = 3ème offert<br><span class="green">+ 2 maillots pour les potes</span></div>
+        <div id="ok">
+          <svg class="ck" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#7ed957" stroke-width="7" id="ckc" stroke-dasharray="277" /><path d="M30 52 L45 66 L71 38" fill="none" stroke="#7ed957" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" id="ckp" stroke-dasharray="62"/></svg>
+          <div class="a">Commande confirmée</div>
+          <div class="b">3 maillots · livraison offerte</div>
+        </div>
+      </div>
+      <div id="ripple"></div><div id="finger"></div>
+    </div>
+  </div>
+
+  <!-- D. L'attente -->
+  <div id="D" class="layer" id="time">
+    <div class="layer" id="time" style="display:block"></div>
+    <div class="cap"><div class="eb">L'attente</div><div class="tx">Quelques jours<br>plus tard…</div></div>
+    <div id="day">J+1</div>
+    <div id="dayl">avant le match</div>
+    <div id="notif"><div class="ic"><img src="logo-ultragoal.png" alt=""></div><div><div class="a">ULTRAGOAL · maintenant</div><div class="b">📦 Ton colis est arrivé !</div></div></div>
+  </div>
+
+  <!-- E. Unboxing -->
+  <div id="E" class="layer" id="unbox">
+    <div class="layer" id="unbox" style="display:block"></div>
+    <div id="rays"></div>
+    <div class="cap"><div class="eb">Le moment</div><div class="tx" id="enfin">Enfin. 😍</div></div>
+    <div id="newj"></div>
+    <div id="box"><div class="body"><div class="band"></div><img src="logo-ultragoal.png" alt=""></div><div id="lid"></div></div>
+  </div>
+
+  <!-- F. Le match -->
+  <div id="F" class="layer" id="stad">
+    <div class="layer" id="stad" style="display:block"></div>
+    <div class="lightb" style="left:-260px"></div><div class="lightb" style="right:-260px"></div>
+    <div id="crowd"></div>
+    <svg id="pitchS" viewBox="0 0 1080 600" preserveAspectRatio="none"><polygon points="180,0 900,0 1080,600 0,600" fill="#1a5c2a"/><g stroke="rgba(255,255,255,.35)" stroke-width="4" fill="none"><polygon points="180,0 900,0 1080,600 0,600"/><line x1="90" y1="300" x2="990" y2="300"/><ellipse cx="540" cy="300" rx="190" ry="70"/></g></svg>
+    <div id="score"><span class="min" id="min">90+2'</span><span id="sc">1 – 1</span></div>
+    <div id="fans"></div>
+    <div id="but">BUUUT !</div>
+    <div id="confs"></div>
+  </div>
+
+  <!-- G. Fin -->
+  <div id="G" class="layer">
+    <div class="q">Chaque match<br>mérite <span class="green">son maillot.</span></div>
+    <img src="logo-ultragoal.png" alt="UltraGoal" />
+    <div class="off">2 achetés = 3ème offert · Flocage perso</div>
+    <div class="cta" id="cta">Commande sur UltraGoal</div>
+  </div>
+
+  <div id="fade"></div><div id="flash"></div><div id="vignette"></div><div id="grain"></div>
+</div>
+
+<script>
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const lerp = (a, b, k) => a + (b - a) * k;
+const eOut = k => 1 - Math.pow(1 - k, 3);
+const eIn = k => k * k * k;
+const eInOut = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+const eBack = k => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2); };
+const $ = id => document.getElementById(id);
+const css = (el, o) => Object.assign(el.style, o);
+const pop = (el, t, at, dur = .35) => { const k = eBack(seg(t, at, at + dur)); css(el, { opacity: seg(t, at, at + .1), transform: `scale(${lerp(.3, 1, k)})` }); return k; };
+const rise = (el, t, at, dist = 50, dur = .5) => { const k = eOut(seg(t, at, at + dur)); css(el, { opacity: k, transform: `translateY(${(1 - k) * dist}px)` }); };
+
+/* ---- Maillot générique (vue de dos, flocage) ---- */
+const BODY = "M190,40 L120,62 L20,165 L92,250 L140,212 L140,590 L420,590 L420,212 L468,250 L540,165 L440,62 L370,40 Q280,100 190,40 Z";
+let jid = 0;
+function jersey(j, name, num, o = {}) {
+  const id = "j" + (jid++);
+  const pat = {
+    vstripes: () => [0,1,2,3,4,5,6].map(i => `<rect x="${40 + i * 80}" y="0" width="40" height="600" fill="${j.a}"/>`).join(""),
+    hoops: () => [0,1,2,3,4].map(i => `<rect x="0" y="${170 + i * 90}" width="560" height="44" fill="${j.a}"/>`).join(""),
+    sash: () => `<polygon points="120,80 220,40 470,590 370,590" fill="${j.a}"/>`,
+    center: () => `<rect x="235" y="0" width="90" height="600" fill="${j.a}"/>`,
+    half: () => `<rect x="280" y="0" width="280" height="600" fill="${j.a}"/>`,
+    plain: () => `<rect x="140" y="540" width="280" height="50" fill="${j.a}"/>`,
+  }[j.p || "plain"]();
+  const holes = o.holes ? `<ellipse cx="360" cy="300" rx="22" ry="14" fill="#120d09"/><ellipse cx="200" cy="470" rx="14" ry="10" fill="#120d09"/><ellipse cx="300" cy="520" rx="9" ry="7" fill="#120d09"/>` : "";
+  const filter = o.washed ? `filter="url(#w${id})"` : "";
+  return `<svg viewBox="0 0 560 600" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;overflow:visible">
+    <defs><clipPath id="c${id}"><path d="${BODY}"/></clipPath>
+      <linearGradient id="s${id}" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".35"/><stop offset=".3" stop-color="#fff" stop-opacity=".08"/><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".4"/></linearGradient>
+      <filter id="w${id}"><feColorMatrix type="saturate" values=".15"/><feComponentTransfer><feFuncR type="linear" slope=".7" intercept=".18"/><feFuncG type="linear" slope=".7" intercept=".16"/><feFuncB type="linear" slope=".7" intercept=".14"/></feComponentTransfer></filter>
+    </defs>
+    <g ${filter}>
+      <g clip-path="url(#c${id})"><rect width="560" height="600" fill="${j.base}"/>${pat}
+        <polygon points="20,165 92,250 104,236 34,150" fill="${j.b}"/><polygon points="540,165 468,250 456,236 526,150" fill="${j.b}"/>
+        <rect width="560" height="600" fill="url(#s${id})"/></g>
+      <path d="M190,40 Q280,100 370,40 L352,34 Q280,82 208,34 Z" fill="${j.b}"/>
+      <text x="280" y="210" text-anchor="middle" font-family="Inter Display" font-weight="900" font-size="58" letter-spacing="8" fill="${j.num}" class="nm">${name}</text>
+      <text x="280" y="440" text-anchor="middle" font-family="Inter Display" font-weight="900" font-size="230" fill="${j.num}" class="nb">${num}</text>
+      ${holes}
+    </g>
+    <path d="${BODY}" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="4"/>
+  </svg>`;
+}
+const HERO = { base: "#14532d", a: "#7ed957", b: "#ffffff", p: "center", num: "#ffffff" };
+const J2 = { base: "#111111", a: "#f5c400", b: "#f5c400", p: "plain", num: "#f5c400" };
+const J3 = { base: "#ffffff", a: "#0f2a6b", b: "#0f2a6b", p: "hoops", num: "#0f2a6b" };
+
+/* B */
+$("oldj").innerHTML = jersey({ base: "#a8322d", a: "#e8e0c8", b: "#e8e0c8", p: "vstripes", num: "#f2ead0" }, "", "8", { washed: true, holes: true });
+const cl = $("closet"); for (let i = 0; i < 14; i++) { const p = document.createElement("div"); p.className = "plank"; p.style.top = (i * 140) + "px"; cl.appendChild(p); }
+
+/* C */
+const GRID = [
+  [{ base: "#5b2a86", a: "#f5c400", b: "#f5c400", p: "vstripes", num: "#f5c400" }, "Domicile 25/26"],
+  [HERO, "Domicile 2025/26"],
+  [{ base: "#ffffff", a: "#d4af37", b: "#1a1a1a", p: "plain", num: "#1a1a1a" }, "Extérieur 25/26"],
+  [{ base: "#f28c1a", a: "#111", b: "#fff", p: "half", num: "#111" }, "Rétro 1998"],
+  [{ base: "#d10a1e", a: "#111", b: "#fff", p: "hoops", num: "#fff" }, "Third 25/26"],
+  [{ base: "#1b3fa0", a: "#fff", b: "#e1303a", p: "sash", num: "#fff" }, "CDM 2026"],
+];
+$("grid").innerHTML = GRID.map(([j, t]) => `<div class="card"><div class="im">${jersey(j, "", "")}</div><div class="t">${t}</div><div class="p">29,90 €</div></div>`).join("");
+$("pdpim").innerHTML = jersey(HERO, "", "", {});
+const pdpName = $("pdpim").querySelector(".nm"), pdpNum = $("pdpim").querySelector(".nb");
+
+/* E */
+$("newj").innerHTML = jersey(HERO, "NASS", "10");
+
+/* F — supporters de dos */
+const FANS = [
+  { j: J2, n: "YANIS", nb: "7", skin: "#8d5a3b", x: -10, y: 1390, s: .92, ph: .0 },
+  { j: J3, n: "LÉO", nb: "9", skin: "#e0b48e", x: 620, y: 1390, s: .92, ph: .4 },
+  { j: HERO, n: "NASS", nb: "10", skin: "#b07a52", x: 305, y: 1320, s: 1.05, ph: .2 },
+];
+const fansEl = $("fans");
+const fanEls = FANS.map(f => {
+  const d = document.createElement("div"); d.className = "fan";
+  d.innerHTML = `<div class="arm l" style="background:${f.skin}"></div><div class="arm r" style="background:${f.skin}"></div>
+    <div class="neck" style="background:${f.skin}"></div><div class="head" style="background:${f.skin}"></div><div class="hair"></div>
+    <div class="shirt">${jersey(f.j, f.n, f.nb)}</div>`;
+  fansEl.appendChild(d); return d;
+});
+// confettis déterministes
+const confs = []; let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+for (let i = 0; i < 90; i++) { const d = document.createElement("div"); d.className = "conf"; d.style.background = ["#7ed957", "#fff", "#e1303a", "#1b3fa0", "#f5c400"][i % 5]; $("confs").appendChild(d); confs.push({ d, x: rnd() * 1080, vx: (rnd() - .5) * 500, vy: -1200 - rnd() * 900, r: rnd() * 720, delay: rnd() * .25 }); }
+
+/* ---- timeline ---- */
+const T = { A: [0, 5.6], B: [5.6, 9.6], C: [9.6, 17.2], D: [17.2, 21.2], E: [21.2, 25.2], F: [25.2, 31.2], G: [31.2, 36] };
+window.DURATION = 36;
+const GOAL = 27.6;
+function show(id, t, fi = .2, fo = .2) {
+  const [a, b] = T[id]; const v = Math.min(seg(t, a, a + fi), 1 - seg(t, b - fo, b));
+  css($(id), { display: v > 0 ? "block" : "none", opacity: v }); return t - a;
+}
+
+window.render = function (t) {
+  /* A — chat */
+  { const lt = show("A", t, .3, .25);
+    rise($("A").querySelector(".cap"), lt, .1);
+    const ph = eOut(seg(lt, 0, .6)); css($("phA"), { transform: `translateY(${(1 - ph) * 300}px) scale(${1 + seg(lt, 4.8, 5.6) * .08})`, opacity: ph });
+    const ms = $("msgs").children; const at = [0.7, 1.5, 2.3, 3.0, 3.7, 4.5];
+    [...ms].forEach((m, i) => {
+      let vis = lt >= at[i]; if (m.id === "typing") vis = vis && lt < 3.7;
+      css(m, { display: vis ? (m.id === "typing" ? "flex" : "block") : "none" }); if (vis) pop(m, lt, at[i], .3);
+    });
+    [...$("typing").children].forEach((d, i) => d.style.opacity = .35 + .65 * Math.max(0, Math.sin((lt * 8) - i * 1.2)));
+  }
+  /* B — armoire */
+  { const lt = show("B", t, .2, .25);
+    rise($("B").querySelector(".cap"), lt, .1);
+    const sw = Math.sin(lt * 2.2) * 2.5 * (1 - seg(lt, 0, 3));
+    css($("oldj"), { transform: `rotate(${sw}deg) scale(${1 + lt * .015})` });
+    [["sp1", 1.0, -8], ["sp2", 1.6, 6], ["sp3", 2.2, -4]].forEach(([id, a, r]) => {
+      const k = seg(lt, a, a + .18); css($(id), { opacity: k, transform: `rotate(${r}deg) scale(${lerp(2.4, 1, eOut(k))})` });
+    });
+  }
+  /* C — commande */
+  { const lt = show("C", t, .2, .25);
+    rise($("C").querySelector(".cap"), lt, .1);
+    const ph = eOut(seg(lt, 0, .5)); css($("phC"), { transform: `translateY(${(1 - ph) * 300}px)`, opacity: ph });
+    // grille : scroll puis tap sur le 2e maillot
+    css($("grid"), { transform: `translateY(${-eInOut(seg(lt, .5, 1.6)) * 180 + eInOut(seg(lt, 1.6, 2.0)) * 180}px)` });
+    const pd = eOut(seg(lt, 2.3, 2.7)); css($("pdp"), { transform: `translateX(${(1 - pd) * 760}px)` });
+    const name = "NASS"; const nLet = Math.floor(clamp((lt - 3.0) / .22, 0, 4));
+    $("typed").textContent = name.slice(0, nLet) + (lt > 4.0 ? "  10" : "");
+    pdpName.textContent = name.slice(0, nLet); pdpNum.textContent = lt > 4.0 ? "10" : "";
+    css($("caret"), { opacity: (Math.floor(lt * 3) % 2) && lt < 4.4 ? 1 : 0 });
+    // badge panier
+    const bc = lt < 4.75 ? 0 : lt < 5.55 ? 1 : 3; $("badge").textContent = bc;
+    css($("badge"), { transform: `scale(${1 + .5 * (Math.max(0, 1 - Math.abs(lt - 4.8) * 6) + Math.max(0, 1 - Math.abs(lt - 5.6) * 6))})` });
+    const ts = lt > 5.0 && lt < 6.3 ? eBack(seg(lt, 5.0, 5.35)) * (1 - seg(lt, 6.1, 6.3)) : 0;
+    css($("toast"), { opacity: clamp(ts * 1.5), transform: `translateY(${(1 - ts) * -80}px)` });
+    css($("addbtn"), { transform: `scale(${1 - .06 * Math.max(0, 1 - Math.abs(lt - 4.7) * 8)})`, background: lt > 4.7 ? "#1f8a3a" : "#000" });
+    $("addbtn").textContent = lt > 4.7 ? "✓ Ajouté" : "Ajouter au panier";
+    const ok = seg(lt, 6.3, 6.6); css($("ok"), { opacity: ok, display: ok > 0 ? "flex" : "none" });
+    $("ckc").style.strokeDashoffset = 277 * (1 - eOut(seg(lt, 6.4, 6.9))); $("ckp").style.strokeDashoffset = 62 * (1 - eOut(seg(lt, 6.8, 7.1)));
+    // doigt : [temps, x, y] dans le téléphone
+    const path = [[1.8, 560, 1300], [2.15, 560, 640], [3.0, 400, 1200], [4.5, 380, 1130], [4.75, 380, 1130], [5.3, 650, 1350]];
+    let fx = path[0][1], fy = path[0][2];
+    for (let i = 0; i < path.length - 1; i++) { const [ta, xa, ya] = path[i], [tb, xb, yb] = path[i + 1]; if (lt >= ta) { const k = eInOut(seg(lt, ta, tb)); fx = lerp(xa, xb, k); fy = lerp(ya, yb, k); } }
+    const fv = Math.min(seg(lt, 1.7, 1.9), 1 - seg(lt, 5.0, 5.3));
+    const press = Math.max(0, 1 - Math.abs(lt - 2.2) * 8) + Math.max(0, 1 - Math.abs(lt - 4.7) * 8);
+    css($("finger"), { left: fx + "px", top: fy + "px", opacity: fv, transform: `scale(${1 - press * .25})` });
+    const rp = [2.2, 4.7].map(a => seg(lt, a, a + .45)).find(k => k > 0 && k < 1) || 0;
+    css($("ripple"), { left: fx + "px", top: fy + "px", opacity: rp ? 1 - rp : 0, transform: `scale(${1 + rp * 1.8})` });
+  }
+  /* D — l'attente */
+  { const lt = show("D", t, .2, .25);
+    rise($("D").querySelector(".cap"), lt, .1);
+    const d = Math.min(12, 1 + Math.floor(Math.pow(seg(lt, .4, 2.0), .7) * 11));
+    $("day").textContent = "J+" + d;
+    css($("day"), { opacity: seg(lt, .3, .5) * (1 - .6 * seg(lt, 2.2, 2.5)), transform: `scale(${1 + .04 * Math.sin(lt * 30) * (1 - seg(lt, 1.8, 2.0))})` });
+    css($("dayl"), { opacity: seg(lt, .4, .7) * (1 - seg(lt, 2.2, 2.5)) });
+    $("dayl").textContent = (14 - d) + " jours avant le match";
+    const n = eBack(seg(lt, 2.3, 2.75)); css($("notif"), { opacity: seg(lt, 2.3, 2.45), transform: `translateY(${(1 - n) * -400}px)` });
+  }
+  /* E — unboxing */
+  { const lt = show("E", t, .2, .25);
+    const cp = eOut(seg(lt, 2.2, 2.7)); css($("E").querySelector(".cap"), { opacity: cp, transform: `scale(${lerp(.7, 1, cp)})` });
+    const shake = lt < 1.0 ? Math.sin(lt * 60) * 6 * seg(lt, .3, .6) * (1 - seg(lt, .8, 1.0)) : 0;
+    css($("box"), { transform: `translateX(${shake}px)` });
+    const lo = eOut(seg(lt, 1.0, 1.5)); css($("lid"), { transform: `translateY(${-lo * 260}px) rotate(${lo * -18}deg)`, opacity: 1 - seg(lt, 1.3, 1.6) });
+    const r = seg(lt, 1.1, 1.8); css($("rays"), { opacity: r, transform: `rotate(${lt * 12}deg) scale(${lerp(.4, 1, eOut(r))})` });
+    const up = eBack(seg(lt, 1.3, 2.3));
+    css($("newj"), { transform: `translateY(${(1 - up) * 560 - Math.sin(lt * 2) * 10 * seg(lt, 2.3, 2.6)}px) rotate(${Math.sin(lt * 1.6) * 1.5}deg)`, opacity: seg(lt, 1.25, 1.4), zIndex: 2 });
+    css($("box"), { zIndex: 3 });
+  }
+  /* F — le match */
+  { const lt = show("F", t, .25, .25); const gt = t - GOAL;
+    $("sc").textContent = gt < 0 ? "1 – 1" : "2 – 1";
+    css($("score"), { transform: `translateX(-50%) scale(${1 + Math.max(0, 1 - Math.abs(gt - .05) * 4) * .25})` });
+    const zoom = 1 + lt * .012; css($("crowd"), { transform: `translateY(${gt > 0 ? Math.abs(Math.sin(gt * 14)) * -10 : Math.sin(lt * 9) * 1.5}px)` });
+    css($("F"), { transform: `scale(${zoom})` });
+    fanEls.forEach((el, i) => { const f = FANS[i];
+      const ent = eOut(seg(lt, .1 + i * .1, .8 + i * .1));
+      const jump = gt > 0 ? Math.abs(Math.sin((gt + f.ph) * 7)) * 90 * (1 - seg(gt, 2.6, 3.4) * .6) : Math.sin(lt * 3 + i) * 4;
+      css(el, { left: f.x + "px", top: (f.y + (1 - ent) * 600 - jump) + "px", transform: `scale(${f.s})`, zIndex: i === 2 ? 12 : 10 });
+      const up = eBack(seg(gt, 0, .35));
+      const [al, ar] = el.querySelectorAll(".arm");
+      const wave = gt > 0 ? Math.sin((gt + f.ph) * 10) * 10 : 0;
+      css(al, { transform: `rotate(${lerp(14, 160, up) + wave}deg)` }); css(ar, { transform: `rotate(${lerp(-14, -160, up) - wave}deg)` });
+    });
+    const bk = seg(gt, 0, .25);
+    css($("but"), { opacity: gt > 0 ? bk * (1 - seg(gt, 2.8, 3.3)) : 0, transform: `scale(${lerp(2.5, 1, eBack(bk)) + Math.max(0, gt) * .03}) rotate(${Math.sin(gt * 40) * 2 * (1 - seg(gt, 0, .6))}deg)` });
+    confs.forEach(c => { const k = gt - c.delay; if (k <= 0) { c.d.style.display = "none"; return; }
+      c.d.style.display = "block"; const x = c.x + c.vx * k, y = 1950 + c.vy * k + 1100 * k * k;
+      css(c.d, { left: x + "px", top: y + "px", transform: `rotate(${c.r + k * 600}deg) scaleX(${Math.cos(k * 12 + c.r)})` }); });
+  }
+  /* G — fin */
+  { const lt = show("G", t, .3, .6); $("G").style.display = $("G").style.opacity > 0 ? "flex" : "none";
+    rise($("G").querySelector(".q"), lt, .1, 60);
+    const l = eBack(seg(lt, .7, 1.2)); css($("G").querySelector("img"), { opacity: seg(lt, .7, .85), transform: `scale(${lerp(.4, 1, l)})` });
+    rise($("G").querySelector(".off"), lt, 1.2);
+    const c = eBack(seg(lt, 1.6, 2.0)); css($("cta"), { opacity: seg(lt, 1.6, 1.75), transform: `scale(${lerp(.4, 1, c) * (1 + Math.sin(Math.max(0, lt - 2) * 6) * .025)})` });
+  }
+  /* transitions */
+  let fd = 0; [5.6, 9.6, 21.2, 25.2].forEach(c => fd = Math.max(fd, 1 - Math.abs(t - c) / .22));
+  css($("fade"), { opacity: clamp(fd) });
+  const gf = t - GOAL; css($("flash"), { opacity: gf >= 0 && gf < .4 ? .8 * (1 - gf / .4) : 0 });
+  const sh = gf > 0 && gf < .6 ? (1 - gf / .6) : 0;
+  css($("stage"), { transform: `translate(${Math.sin(t * 90) * 18 * sh}px, ${Math.cos(t * 77) * 18 * sh}px)` });
+};
+
+if (location.search.includes("play")) { const t0 = performance.now(); (function loop() { render(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(loop); })(); }
+else render(0);
+</script>
+</body>
+</html>
