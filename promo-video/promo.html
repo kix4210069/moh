@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<title>UltraGoal — Vidéo promo</title>
+<style>
+  :root { --g: #7ed957; --g2: #5fbf3a; --bk: #0a0a0a; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+  body { font-family: "Inter Display", "Inter", sans-serif; color: #fff; }
+  #stage { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(120% 70% at 50% 40%, #16201a 0%, #070807 60%, #000 100%); }
+  .abs { position: absolute; }
+  .layer { position: absolute; inset: 0; }
+  .center { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .eyebrow { color: var(--g); font-weight: 800; letter-spacing: .32em; font-size: 38px; text-transform: uppercase; }
+  .huge { font-weight: 900; line-height: .9; letter-spacing: -0.02em; text-transform: uppercase; }
+  .green { color: var(--g); }
+  .stroke { color: transparent; -webkit-text-stroke: 3px var(--g); }
+
+  /* Pitch lines background */
+  #pitch { position: absolute; inset: -200px; opacity: .10; }
+  #stripes { position: absolute; inset: -400px; }
+  .stripe { position: absolute; width: 140px; height: 4000px; background: var(--g); transform-origin: center; }
+  #flash { position: absolute; inset: 0; background: var(--g); opacity: 0; mix-blend-mode: screen; }
+  #vignette { position: absolute; inset: 0; background: radial-gradient(90% 60% at 50% 50%, transparent 55%, rgba(0,0,0,.75) 100%); pointer-events: none; }
+  #grain { position: absolute; inset: 0; opacity: .06; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='240' height='240' filter='url(%23n)'/></svg>"); }
+
+  /* Scene 1 — logo */
+  #s1 img { width: 820px; filter: drop-shadow(0 0 40px rgba(126,217,87,.35)); }
+  #s1 .tag { margin-top: 70px; font-size: 54px; font-weight: 800; letter-spacing: .04em; text-align: center; }
+  #s1 .line { height: 8px; background: var(--g); margin-top: 40px; border-radius: 4px; }
+
+  /* Scene 2 — jerseys */
+  #s2 .title { top: 210px; left: 0; right: 0; text-align: center; }
+  #s2 .title .huge { font-size: 150px; }
+  #track { position: absolute; left: 0; right: 0; top: 640px; height: 760px; perspective: 1600px; }
+  .jersey { position: absolute; left: 50%; top: 0; width: 560px; height: 600px; margin-left: -280px; will-change: transform; }
+  .jersey svg { width: 100%; height: 100%; filter: drop-shadow(0 40px 50px rgba(0,0,0,.6)); }
+  #s2 .league { position: absolute; left: 0; right: 0; top: 1440px; text-align: center; }
+  #s2 .league .pill { display: inline-block; padding: 26px 60px; border: 4px solid var(--g); border-radius: 100px; font-size: 64px; font-weight: 900; text-transform: uppercase; letter-spacing: .02em; }
+  #s2 .price { position: absolute; left: 0; right: 0; top: 1620px; text-align: center; font-size: 52px; font-weight: 700; }
+
+  /* Scene 3 — catégories */
+  #s3 .word { position: absolute; left: 0; right: 0; text-align: center; }
+  #s3 .word .huge { font-size: 150px; white-space: nowrap; }
+  #s3 .sub { position: absolute; top: 1530px; left: 0; right: 0; text-align: center; font-size: 50px; font-weight: 700; color: #cfcfcf; }
+
+  /* Scene 4 — offre */
+  #s4 .box { position: absolute; left: 70px; right: 70px; top: 470px; padding: 80px 60px 90px; background: var(--g); color: #050505; border-radius: 40px; text-align: center; }
+  #s4 .box .a { font-size: 230px; font-weight: 900; line-height: .85; }
+  #s4 .box .b { font-size: 76px; font-weight: 900; text-transform: uppercase; margin-top: 20px; }
+  #s4 .box .c { font-size: 150px; font-weight: 900; line-height: .9; text-transform: uppercase; }
+  #s4 .plus { position: absolute; left: 0; right: 0; top: 1320px; text-align: center; font-size: 74px; font-weight: 900; text-transform: uppercase; }
+  #s4 .small { position: absolute; left: 0; right: 0; top: 1450px; text-align: center; font-size: 44px; font-weight: 600; color: #bdbdbd; }
+  #s4 .badge { position: absolute; top: 300px; left: 0; right: 0; text-align: center; }
+
+  /* Scene 5 — stats */
+  #s5 .head { position: absolute; top: 260px; left: 0; right: 0; text-align: center; }
+  #s5 .head .huge { font-size: 112px; }
+  .stat { position: absolute; left: 90px; right: 90px; height: 300px; border-radius: 34px; background: rgba(255,255,255,.05); border: 3px solid rgba(126,217,87,.35); display: flex; align-items: center; padding: 0 60px; gap: 40px; }
+  .stat .n { white-space: nowrap; font-size: 140px; font-weight: 900; color: var(--g); min-width: 0; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .stat .l { font-size: 50px; font-weight: 700; line-height: 1.1; }
+  .stars { font-size: 70px; color: var(--g); letter-spacing: 6px; }
+
+  /* Scene 6 — fin */
+  #s6 img { width: 760px; }
+  #s6 .t1 { margin-top: 60px; font-size: 64px; font-weight: 900; text-transform: uppercase; text-align: center; line-height: 1.05; }
+  #s6 .cta { margin-top: 80px; background: var(--g); color: #050505; font-size: 62px; font-weight: 900; padding: 40px 90px; border-radius: 120px; text-transform: uppercase; box-shadow: 0 0 80px rgba(126,217,87,.55); }
+  #s6 .perks { margin-top: 90px; display: flex; gap: 34px; font-size: 36px; font-weight: 700; color: #d8d8d8; }
+  #s6 .perks span { border: 2px solid rgba(255,255,255,.25); border-radius: 60px; padding: 18px 30px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg id="pitch" viewBox="0 0 1480 2320" preserveAspectRatio="none">
+    <g fill="none" stroke="#7ed957" stroke-width="6">
+      <rect x="120" y="120" width="1240" height="2080" />
+      <line x1="120" y1="1160" x2="1360" y2="1160" />
+      <circle cx="740" cy="1160" r="250" />
+      <rect x="440" y="120" width="600" height="330" />
+      <rect x="440" y="1870" width="600" height="330" />
+    </g>
+  </svg>
+  <div id="stripes"></div>
+
+  <!-- SCENE 1 -->
+  <div id="s1" class="layer center">
+    <img src="logo-ultragoal.png" alt="UltraGoal" />
+    <div class="line"></div>
+    <div class="tag">Les maillots de foot<br><span class="green">que tu mérites.</span></div>
+  </div>
+
+  <!-- SCENE 2 -->
+  <div id="s2" class="layer">
+    <div class="title abs">
+      <div class="eyebrow">Nouvelle saison</div>
+      <div class="huge" style="margin-top:20px">Tous tes</div>
+      <div class="huge green">maillots</div>
+    </div>
+    <div id="track"></div>
+    <div class="league"><span class="pill" id="leagueName">Ligue 1</span></div>
+    <div class="price">à partir de <span class="green" style="font-weight:900">29,90 €</span></div>
+  </div>
+
+  <!-- SCENE 3 -->
+  <div id="s3" class="layer"></div>
+
+  <!-- SCENE 4 -->
+  <div id="s4" class="layer">
+    <div class="badge"><span class="eyebrow">Offre limitée</span></div>
+    <div class="box">
+      <div class="a">2 = 3</div>
+      <div class="b">2 achetés</div>
+      <div class="c">3ème offert</div>
+    </div>
+    <div class="plus">+ Livraison <span class="green">offerte</span></div>
+    <div class="small">Sur toute la boutique · jusqu'à épuisement des stocks</div>
+  </div>
+
+  <!-- SCENE 5 -->
+  <div id="s5" class="layer">
+    <div class="head">
+      <div class="eyebrow">Notre communauté</div>
+      <div class="huge" style="margin-top:24px">Ils nous font<br><span class="green">confiance</span></div>
+    </div>
+    <div class="stat" id="st1" style="top:760px"><div class="n" id="n1">0</div><div class="l">clients<br>satisfaits</div></div>
+    <div class="stat" id="st2" style="top:1100px"><div class="n" id="n2">0</div><div class="l"><div class="stars" id="stars">★★★★★</div>note moyenne</div></div>
+    <div class="stat" id="st3" style="top:1440px"><div class="n" id="n3">0</div><div class="l">modèles<br>disponibles</div></div>
+  </div>
+
+  <!-- SCENE 6 -->
+  <div id="s6" class="layer center">
+    <img src="logo-ultragoal.png" alt="UltraGoal" />
+    <div class="t1">Trouve ton maillot<br><span class="green">sur UltraGoal</span></div>
+    <div class="cta" id="cta">Commande maintenant</div>
+    <div class="perks"><span>🚚 Livraison express</span><span>🔒 Paiement sécurisé</span></div>
+  </div>
+
+  <div id="flash"></div>
+  <div id="vignette"></div>
+  <div id="grain"></div>
+</div>
+
+<script>
+/* ---------- helpers ---------- */
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const lerp = (a, b, k) => a + (b - a) * k;
+const eOut = k => 1 - Math.pow(1 - k, 3);
+const eIn = k => k * k * k;
+const eInOut = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+const eBack = k => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2); };
+const $ = id => document.getElementById(id);
+const css = (el, o) => Object.assign(el.style, o);
+// visibility of a scene window with fade in/out
+const win = (t, a, b, fi = .25, fo = .25) => Math.min(seg(t, a, a + fi), 1 - seg(t, b - fo, b));
+
+/* ---------- jerseys (generic designs, no club crests) ---------- */
+const BODY = "M190,40 L120,62 L20,165 L92,250 L140,212 L140,590 L420,590 L420,212 L468,250 L540,165 L440,62 L370,40 Q280,100 190,40 Z";
+const JERSEYS = [
+  { base: "#ffffff", a: "#d4af37", b: "#1a1a1a", p: "trim",    num: "#1a1a1a", league: "La Liga" },
+  { base: "#0f2a6b", a: "#e1303a", b: "#ffffff", p: "center",  num: "#ffffff", league: "Ligue 1" },
+  { base: "#a50f2d", a: "#0b3c8c", b: "#f5c400", p: "vstripes",num: "#f5c400", league: "La Liga" },
+  { base: "#e5202e", a: "#ffffff", b: "#111111", p: "sleeves", num: "#ffffff", league: "Premier League" },
+  { base: "#111111", a: "#ffffff", b: "#d4af37", p: "vstripes",num: "#d4af37", league: "Serie A" },
+  { base: "#d10a1e", a: "#111111", b: "#ffffff", p: "hoops",   num: "#ffffff", league: "Bundesliga" },
+  { base: "#1b3fa0", a: "#ffffff", b: "#e1303a", p: "sash",    num: "#ffffff", league: "CDM 2026" },
+  { base: "#f28c1a", a: "#111111", b: "#ffffff", p: "half",    num: "#111111", league: "Rétro / Vintage" },
+  { base: "#7ed957", a: "#0a0a0a", b: "#ffffff", p: "trim",    num: "#0a0a0a", league: "Concept" },
+];
+function patternSVG(j, id) {
+  switch (j.p) {
+    case "vstripes": return [0,1,2,3,4,5,6].map(i => `<rect x="${40 + i * 80}" y="0" width="40" height="600" fill="${j.a}"/>`).join("");
+    case "hoops": return [0,1,2,3,4].map(i => `<rect x="0" y="${170 + i * 90}" width="560" height="44" fill="${j.a}"/>`).join("");
+    case "sash": return `<polygon points="120,80 220,40 470,590 370,590" fill="${j.a}"/><polygon points="215,40 240,40 480,590 460,590" fill="${j.b}"/>`;
+    case "center": return `<rect x="235" y="0" width="90" height="600" fill="${j.a}"/><rect x="225" y="0" width="10" height="600" fill="${j.b}"/><rect x="325" y="0" width="10" height="600" fill="${j.b}"/>`;
+    case "half": return `<rect x="280" y="0" width="280" height="600" fill="${j.a}"/>`;
+    case "sleeves": return `<polygon points="0,0 140,0 140,600 0,600" fill="${j.a}"/><polygon points="420,0 560,0 560,600 420,600" fill="${j.a}"/>`;
+    default: return `<rect x="140" y="540" width="280" height="50" fill="${j.a}"/>`;
+  }
+}
+function jerseySVG(j, i) {
+  const id = "j" + i;
+  return `<svg viewBox="0 0 560 600" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <clipPath id="c${id}"><path d="${BODY}"/></clipPath>
+      <linearGradient id="sh${id}" x1="0" x2="1">
+        <stop offset="0" stop-color="#000" stop-opacity=".35"/><stop offset=".25" stop-color="#fff" stop-opacity=".08"/>
+        <stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".4"/>
+      </linearGradient>
+    </defs>
+    <g clip-path="url(#c${id})">
+      <rect width="560" height="600" fill="${j.base}"/>
+      ${patternSVG(j, id)}
+      <!-- cuffs -->
+      <polygon points="20,165 92,250 104,236 34,150" fill="${j.b}"/>
+      <polygon points="540,165 468,250 456,236 526,150" fill="${j.b}"/>
+      <rect width="560" height="600" fill="url(#sh${id})"/>
+    </g>
+    <path d="M190,40 Q280,100 370,40 L352,34 Q280,82 208,34 Z" fill="${j.b}"/>
+    <text x="280" y="215" text-anchor="middle" font-family="Inter Display" font-weight="900" font-size="46" letter-spacing="6" fill="${j.num}">ULTRA</text>
+    <text x="280" y="430" text-anchor="middle" font-family="Inter Display" font-weight="900" font-size="210" fill="${j.num}">10</text>
+    <path d="${BODY}" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="4"/>
+  </svg>`;
+}
+const track = $("track");
+const jEls = JERSEYS.map((j, i) => { const d = document.createElement("div"); d.className = "jersey"; d.innerHTML = jerseySVG(j, i); track.appendChild(d); return d; });
+
+/* ---------- background stripes ---------- */
+const stripes = $("stripes");
+const sEls = [0,1,2,3,4,5].map(i => { const d = document.createElement("div"); d.className = "stripe"; stripes.appendChild(d); return d; });
+
+/* ---------- scene 3 words ---------- */
+const WORDS = [
+  ["Saison", "2025/26"], ["Coupe du", "monde 26"], ["Rétro", "vintage"],
+  ["Kits", "enfants"], ["Crampons", "& training"], ["Flocage", "perso"],
+];
+const s3 = $("s3");
+const wEls = WORDS.map(([a, b]) => {
+  const d = document.createElement("div"); d.className = "word";
+  d.innerHTML = `<div class="huge">${a}</div><div class="huge green">${b}</div>`; s3.appendChild(d); return d;
+});
+const s3sub = document.createElement("div"); s3sub.className = "sub"; s3sub.innerHTML = "+ de 279 modèles · toutes les ligues"; s3.appendChild(s3sub);
+
+/* ---------- timeline (seconds) ---------- */
+const T = { s1: [0, 3.0], s2: [3.0, 8.0], s3: [8.0, 11.0], s4: [11.0, 15.5], s5: [15.5, 19.0], s6: [19.0, 24.0] };
+const CUTS = [3.0, 8.0, 11.0, 15.5, 19.0];
+window.DURATION = 24.0;
+
+function fmt(n) { return Math.round(n).toLocaleString("fr-FR").replace(/ | /g, " "); }
+
+window.render = function (t) {
+  /* background */
+  css($("pitch"), { transform: `translateY(${-t * 18}px) scale(${1 + t * 0.004})` });
+  sEls.forEach((s, i) => {
+    const base = i * 520 - 600 + ((t * 260) % 520);
+    css(s, { left: base + "px", top: "-1200px", transform: "rotate(28deg)", opacity: 0.035 + (i % 2) * 0.02 });
+  });
+  // flash on each cut
+  let fl = 0; CUTS.forEach(c => { const d = t - c; if (d >= -0.03 && d < 0.35) fl = Math.max(fl, 0.55 * (1 - seg(d, 0, 0.35))); });
+  css($("flash"), { opacity: fl });
+
+  /* S1 — logo slam */
+  {
+    const [a, b] = T.s1, v = win(t, a, b, 0.01, 0.3), el = $("s1");
+    css(el, { opacity: v, display: v > 0 ? "flex" : "none" });
+    const k = eBack(seg(t, 0.1, 0.75));
+    const img = el.querySelector("img");
+    css(img, { transform: `scale(${lerp(2.4, 1, k)})`, opacity: seg(t, 0.1, 0.3), filter: `blur(${(1 - seg(t, 0.1, 0.5)) * 18}px) drop-shadow(0 0 40px rgba(126,217,87,.35))` });
+    css(el.querySelector(".line"), { width: eOut(seg(t, 0.7, 1.2)) * 520 + "px" });
+    const tg = eOut(seg(t, 1.0, 1.6));
+    css(el.querySelector(".tag"), { opacity: tg, transform: `translateY(${(1 - tg) * 60}px)` });
+    css(el, { transform: `scale(${1 + seg(t, 2.6, 3.0) * 0.25})` });
+  }
+
+  /* S2 — jersey carousel */
+  {
+    const [a, b] = T.s2, v = win(t, a, b, 0.15, 0.25), el = $("s2");
+    css(el, { opacity: v, display: v > 0 ? "block" : "none" });
+    const lt = t - a;
+    const ti = eOut(seg(lt, 0, 0.6));
+    css(el.querySelector(".title"), { transform: `translateY(${(1 - ti) * -120}px)`, opacity: ti });
+    // continuous scroll with snap on each beat (0.5s): offset in "slots"
+    const step = 0.5, n = JERSEYS.length;
+    const beat = lt / step, bi = Math.floor(beat), bf = beat - bi;
+    const pos = bi + eInOut(clamp(bf / 0.55)) - 0.0;
+    jEls.forEach((d, i) => {
+      let rel = i - pos; rel = ((rel % n) + n + n / 2) % n - n / 2; // wrap to [-n/2, n/2)
+      const x = rel * 470, ar = Math.abs(rel);
+      const sc = lerp(1.05, 0.62, clamp(ar)) * (ar > 1 ? lerp(1, 0.85, clamp(ar - 1)) : 1);
+      const ry = clamp(rel, -1.5, 1.5) * -28;
+      const enter = eBack(seg(lt, 0.1 + i * 0.03, 0.7 + i * 0.03));
+      css(d, { transform: `translateX(${x}px) translateY(${(1 - enter) * 900 + ar * 40}px) rotateY(${ry}deg) scale(${sc})`, opacity: clamp(1.9 - ar * 0.55), zIndex: 100 - Math.round(ar * 10), filter: `brightness(${lerp(1, 0.55, clamp(ar))})` });
+    });
+    const cur = ((Math.round(pos) % n) + n) % n;
+    $("leagueName").textContent = JERSEYS[cur].league;
+    const pk = bf < 0.55 ? 1 - Math.sin(clamp(bf / 0.55) * Math.PI) * 0.12 : 1;
+    css($("leagueName"), { transform: `scale(${pk})`, display: "inline-block" });
+    const pr = eOut(seg(lt, 0.8, 1.3));
+    css(el.querySelector(".price"), { opacity: pr, transform: `translateY(${(1 - pr) * 40}px)` });
+    css(el, { transform: `scale(${1 + seg(t, b - 0.25, b) * 0.15})` });
+  }
+
+  /* S3 — catégories, one word per beat */
+  {
+    const [a, b] = T.s3, v = win(t, a, b, 0.05, 0.2), el = $("s3");
+    css(el, { opacity: v, display: v > 0 ? "block" : "none" });
+    const lt = t - a, dur = 0.5;
+    wEls.forEach((w, i) => {
+      const k = lt - i * dur;
+      const inK = eOut(seg(k, 0, 0.18)), outK = eIn(seg(k, dur - 0.08, dur + 0.05));
+      const last = i === wEls.length - 1;
+      const vis = k >= 0 && (last || k < dur + 0.05) ? 1 : 0;
+      const y = 680 + (i % 2 ? 40 : -40);
+      css(w, { top: y + "px", opacity: vis * (last ? inK : inK * (1 - outK)), transform: `scale(${lerp(1.6, 1, inK) + (last ? 0 : outK * 0.5)}) rotate(${(i % 2 ? 1 : -1) * (1 - inK) * 6}deg)`, filter: `blur(${(1 - inK) * 10 + (last ? 0 : outK * 10)}px)` });
+    });
+    const sk = eOut(seg(lt, 0.3, 0.8));
+    css(s3sub, { opacity: sk, transform: `translateY(${(1 - sk) * 40}px)` });
+  }
+
+  /* S4 — offre */
+  {
+    const [a, b] = T.s4, v = win(t, a, b, 0.05, 0.25), el = $("s4");
+    css(el, { opacity: v, display: v > 0 ? "block" : "none" });
+    const lt = t - a;
+    const bx = eBack(seg(lt, 0.0, 0.5));
+    const pulse = 1 + Math.max(0, Math.sin((lt - 1.0) * Math.PI * 2)) * 0.025 * seg(lt, 1, 1.2);
+    css(el.querySelector(".box"), { transform: `scale(${lerp(0.2, 1, bx) * pulse}) rotate(${(1 - bx) * -8}deg)`, opacity: seg(lt, 0, 0.15) });
+    const lines = el.querySelectorAll(".box > div");
+    lines.forEach((l, i) => { const k = eOut(seg(lt, 0.25 + i * 0.18, 0.55 + i * 0.18)); css(l, { opacity: k, transform: `translateY(${(1 - k) * 50}px)` }); });
+    const bd = eOut(seg(lt, 0.1, 0.5));
+    css(el.querySelector(".badge"), { opacity: bd, transform: `translateY(${(1 - bd) * -40}px)` });
+    const pl = eBack(seg(lt, 1.5, 2.0));
+    css(el.querySelector(".plus"), { opacity: seg(lt, 1.5, 1.7), transform: `scale(${lerp(0.5, 1, pl)})` });
+    const sm = eOut(seg(lt, 2.1, 2.6));
+    css(el.querySelector(".small"), { opacity: sm });
+    css(el, { transform: `scale(${1 + seg(t, b - 0.25, b) * 0.15})` });
+  }
+
+  /* S5 — stats */
+  {
+    const [a, b] = T.s5, v = win(t, a, b, 0.05, 0.25), el = $("s5");
+    css(el, { opacity: v, display: v > 0 ? "block" : "none" });
+    const lt = t - a;
+    const hk = eOut(seg(lt, 0, 0.5));
+    css(el.querySelector(".head"), { opacity: hk, transform: `translateY(${(1 - hk) * -60}px)` });
+    ["st1", "st2", "st3"].forEach((id, i) => {
+      const k = eBack(seg(lt, 0.3 + i * 0.25, 0.8 + i * 0.25));
+      css($(id), { opacity: seg(lt, 0.3 + i * 0.25, 0.5 + i * 0.25), transform: `translateX(${(1 - k) * (i % 2 ? 900 : -900)}px)` });
+    });
+    const c = i => eOut(seg(lt, 0.4 + i * 0.25, 1.9 + i * 0.25));
+    $("n1").textContent = "+" + fmt(41843 * c(0));
+    $("n2").textContent = (4.8 * c(1)).toFixed(1).replace(".", ",") + "/5";
+    $("n3").textContent = "+" + fmt(279 * c(2));
+    const st = seg(lt, 0.9, 1.8);
+    $("stars").style.background = `linear-gradient(90deg, #7ed957 ${st * 100}%, rgba(255,255,255,.2) ${st * 100}%)`;
+    $("stars").style.webkitBackgroundClip = "text"; $("stars").style.color = "transparent";
+    css(el, { transform: `scale(${1 + seg(t, b - 0.25, b) * 0.15})` });
+  }
+
+  /* S6 — fin */
+  {
+    const [a, b] = T.s6, v = win(t, a, b, 0.05, 0.6), el = $("s6");
+    css(el, { opacity: v, display: v > 0 ? "flex" : "none" });
+    const lt = t - a;
+    const lk = eBack(seg(lt, 0, 0.6));
+    css(el.querySelector("img"), { transform: `scale(${lerp(0.3, 1, lk)})`, opacity: seg(lt, 0, 0.2) });
+    const tk = eOut(seg(lt, 0.4, 0.9));
+    css(el.querySelector(".t1"), { opacity: tk, transform: `translateY(${(1 - tk) * 50}px)` });
+    const ck = eBack(seg(lt, 0.8, 1.3));
+    const breathe = 1 + Math.sin(Math.max(0, lt - 1.3) * Math.PI * 2) * 0.03 * seg(lt, 1.3, 1.6);
+    css($("cta"), { opacity: seg(lt, 0.8, 0.95), transform: `scale(${lerp(0.4, 1, ck) * breathe})` });
+    const pk = eOut(seg(lt, 1.3, 1.8));
+    css(el.querySelector(".perks"), { opacity: pk, transform: `translateY(${(1 - pk) * 40}px)` });
+  }
+};
+
+// preview mode when opened directly in a browser: ?play
+if (location.search.includes("play")) {
+  const t0 = performance.now();
+  (function loop() { render(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(loop); })();
+} else { render(0); }
+</script>
+</body>
+</html>
