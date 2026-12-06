@@ -1,4 +1,4 @@
-# Ambiance bar + musique lo-fi + bruitages, synthétisés (libres de droits) pour bar.html (32 s).
+# Ambiance bar + musique lo-fi + bruitages synthétisés + voix (voix/final_*.wav) pour bar.html (32 s).
 import numpy as np, wave
 SR, DUR = 44100, 32.0
 N = int(SR * DUR); out = np.zeros(N); rng = np.random.default_rng(5)
@@ -28,7 +28,7 @@ def impact():
 # ambiance : brouhaha du bar + foule TV
 amb = band(rng.standard_normal(N), 200, 1200); amb /= np.abs(amb).max()
 t = ts(DUR)[:N]; mod = .6 + .4*np.sin(t*.7)**2 * np.sin(t*2.1+1)**2
-end_fade = np.clip((26.6 - t) / .8, .25, 1)
+end_fade = np.clip((25.8 - t) / .8, .25, 1)
 out += amb * mod * .10 * end_fade
 crowd = band(rng.standard_normal(N), 400, 3000); crowd /= np.abs(crowd).max()
 out += crowd * (.05 + .03*np.sin(t*.5)**2) * end_fade
@@ -36,7 +36,7 @@ for t0 in (0.4, 0.55): add(tone(3200, .5, 9, .1), t0, .12)  # tintement de verre
 # musique lo-fi 85 BPM
 beat = 60 / 85; prog = [[220, 261.6, 329.6, 392], [174.6, 220, 261.6, 329.6], [196, 246.9, 293.7, 349.2], [164.8, 207.7, 246.9, 329.6]]
 b = 0
-while b * beat < 26.4:
+while b * beat < 25.6:
     t0 = b * beat
     if b % 4 == 0: add(keys(prog[(b // 4) % 4], beat * 4), t0, 1.0)
     if b >= 4:
@@ -45,33 +45,42 @@ while b * beat < 26.4:
         add(hat(), t0 + beat/2, .7)
     b += 1
 # pop à chaque bulle
-for t0 in (2.6, 5.9, 9.7, 13.5, 18.9, 21.9): add(mix(tone(660, .12, 30), tone(990, .1, 35)*.6), t0, .35)
+for t0 in (2.4, 4.8, 9.3, 13.1, 17.9, 20.3): add(mix(tone(660, .12, 30), tone(990, .1, 35)*.6), t0, .35)
 # "trombone triste" sur 90 €
-for i, f in enumerate((392, 370, 349, 311)): add(tone(f, .5 if i < 3 else .9, 3, .6), 7.0 + i*.35, .15)
+for i, f in enumerate((392, 370, 349, 311)): add(tone(f, .5 if i < 3 else .9, 3, .6), 8.55 + i*.3, .13)
 # ding UltraGoal
-add(mix(tone(1318, .8, 4), tone(1976, .8, 4)*.5), 10.9, .3)
+add(mix(tone(1318, .8, 4), tone(1976, .8, 4)*.5), 12.0, .3)
 # caisse enregistreuse sur l'encart prix
-add(band(rng.standard_normal(int(.08*SR)), 2000, 8000) * .5, 15.2, 1)
-for i, f in enumerate((2093, 2637, 3136)): add(tone(f, .5, 6, .1), 15.3 + i*.06, .2)
-add(mix(tone(784, .4, 8), tone(1046, .4, 8)), 16.5, .25)
+add(band(rng.standard_normal(int(.08*SR)), 2000, 8000) * .5, 14.0, 1)
+for i, f in enumerate((2093, 2637, 3136)): add(tone(f, .5, 6, .1), 14.1 + i*.06, .2)
+add(mix(tone(784, .4, 8), tone(1046, .4, 8)), 14.6, .25)
 # "hein ?!" étonnement
-tt = ts(.35); add(np.sin(2*np.pi*np.cumsum(300 + 500*tt/.35)/SR) * np.exp(-tt*4) * .2, 19.0)
 # réponse sûre de lui + étoiles
-add(impact(), 23.4, .35)
-for i in range(5): add(tone(1568 + i*160, .35, 8, .1), 23.7 + i*.14, .18)
+add(impact(), 22.8, .35)
+for i in range(5): add(tone(1568 + i*160, .35, 8, .1), 23.1 + i*.14, .18)
 # clink des verres
-add(mix(tone(3100, .7, 6, .1), tone(4150, .6, 7, .1)*.6), 25.4, .3)
+add(mix(tone(3100, .7, 6, .1), tone(4150, .6, 7, .1)*.6), 24.4, .3)
 # fin : beat qui décolle
-add(impact(), 26.6, .7)
+add(impact(), 25.8, .7)
 beat2 = .5; b = 0
-while 26.6 + b*beat2 < 31.6:
-    t0 = 26.6 + b*beat2
+while 25.8 + b*beat2 < 31.6:
+    t0 = 25.8 + b*beat2
     add(kick(), t0, .8); add(hat(), t0 + .25, 1.0)
     if b % 2: add(snare(), t0, .8)
     if b % 4 == 0: add(keys([220, 277.2, 329.6, 440], 2.0, .06), t0)
     b += 1
+# voix + ducking de la musique pendant qu'ils parlent
+VOIX = [("A1", 2.5), ("A2", 4.9), ("B1", 9.4), ("B2", 13.2), ("A3", 18.0), ("B3", 20.4), ("B4", 26.4)]
+vox = np.zeros(N); duck = np.ones(N)
+for n, t0 in VOIX:
+    w = wave.open(f"voix/final_{n}.wav"); v = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(float) / 32768
+    i = int(t0 * SR); j = min(N, i + len(v)); vox[i:j] += v[: j - i]
+    a, b2 = max(0, i - int(.15*SR)), min(N, j + int(.25*SR)); duck[a:b2] = .4
+k = int(.12*SR); duck = np.convolve(duck, np.ones(k)/k, mode="same")
+out = np.tanh(out*1.4); out /= np.abs(out).max(); out *= .55 * duck
+vox /= np.abs(vox).max(); out += vox * .95
 f = np.ones(N); fo = int(1.5*SR); f[-fo:] = np.linspace(1, 0, fo); f[:int(.5*SR)] = np.linspace(0, 1, int(.5*SR)); out *= f
-out = np.tanh(out*1.4); out /= np.abs(out).max(); out *= .89
+out /= np.abs(out).max(); out *= .89
 st = np.stack([out, np.roll(out, 120)], 1)
 with wave.open("music-bar.wav", "wb") as w:
     w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((st*32767).astype(np.int16).tobytes())
