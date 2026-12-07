@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boutique – Maxi Kits</title>
+<meta name="description" content="Maxi Kits : maillots de football, NBA, NHL et rugby. Saison 26/27, versions Player, rétro, enfant. 3 maillots achetés = 1 offert.">
+<link rel="icon" href="images/cropped-3d_Mockup_2-removebg-preview.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Exo:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="shop">
+<header id="site-header" class="header"></header>
+<main>
+  <div class="page-head"><div class="container"><h1 id="pageTitle">Boutique</h1><div class="breadcrumb" id="crumb"><a href="index.html">Accueil</a> / Boutique</div></div></div>
+  <div class="container page-body shop-layout">
+    <aside class="shop-filters" id="filters" aria-label="Filtres"></aside>
+    <div>
+      <div class="shop-toolbar">
+        <button class="btn btn--outline filter-toggle" id="filterToggle" type="button">Filtrer</button>
+        <p id="resultCount"></p>
+        <label><span class="sr-only">Trier</span>
+          <select class="field-select" id="sortSelect">
+            <option value="menu">Tri par défaut</option>
+            <option value="new">Trier par nouveauté</option>
+            <option value="price-asc">Prix : croissant</option>
+            <option value="price-desc">Prix : décroissant</option>
+            <option value="name">Nom : A → Z</option>
+          </select>
+        </label>
+      </div>
+      <div id="shopGrid"></div>
+    </div>
+  </div>
+</main>
+<footer id="site-footer"></footer>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
