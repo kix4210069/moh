@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Chez le Parisien – La Roue des Cadeaux</title>
-<meta name="claude:search" content="Roue de la fortune pour un restaurant : le client tourne une roue colorée et gagne un petit cadeau (canette, frites, menu, dessert). Il est invité à laisser un avis Google puis reçoit un code à montrer en caisse.">
+<meta name="claude:search" content="Roue de la fortune pour un restaurant : le client tourne une roue colorée et gagne un petit cadeau (boisson, dessert, PS5, un an de repas). Il est invité à laisser un avis Google puis reçoit un code à montrer en caisse.">
 <style>
   :root { --bleu:#1d3b8b; --rouge:#d7263d; --or:#f5b700; --creme:#fff8ec; }
   * { box-sizing:border-box; margin:0; padding:0; }
@@ -102,14 +102,14 @@ const FALLBACK_URL = "https://www.google.com/maps/search/?api=1&query=" + encode
 
 // Lots : label affiché, poids (plus c'est grand, plus c'est fréquent), couleur
 const PRIZES = [
-  { label:"Canette offerte",  short:"CANETTE",   weight:30, color:"#d7263d" },
-  { label:"Menu offert",      short:"MENU",      weight:3,  color:"#1d3b8b" },
-  { label:"Frites offertes",  short:"FRITES",    weight:20, color:"#f5b700" },
-  { label:"Dessert offert",   short:"DESSERT",   weight:12, color:"#2a9d8f" },
-  { label:"-10% sur l'addition", short:"-10%",   weight:15, color:"#e76f51" },
-  { label:"Café offert",      short:"CAFÉ",      weight:10, color:"#6a4c93" },
-  { label:"Perdu",            short:"PERDU",     weight:10, color:"#555555", lost:true },
+  { label:"Boisson offerte",        short:"BOISSON",   weight:33.3, color:"#d7263d" },
+  { label:"PS5",                    short:"PS5",       weight:0.01, color:"#111111" },
+  { label:"Boisson offerte",        short:"BOISSON",   weight:33.3, color:"#f5b700" },
+  { label:"1 an de repas offert",   short:"1 AN REPAS",weight:0.01, color:"#1d3b8b" },
+  { label:"Boisson offerte",        short:"BOISSON",   weight:33.3, color:"#e76f51" },
+  { label:"Dessert offert",         short:"DESSERT",   weight:0.08, color:"#2a9d8f" },
 ];
+// Chances réelles : Boisson 99,9 % · Dessert 0,08 % · PS5 0,01 % · 1 an de repas 0,01 %
 /* =========================================================== */
 
 const reviewUrl = GOOGLE_REVIEW_URL.includes("VOTRE_PLACE_ID") ? FALLBACK_URL : GOOGLE_REVIEW_URL;
