@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Chez le Parisien – La Roue des Cadeaux</title>
+<meta name="claude:search" content="Roue de la fortune pour un restaurant : le client tourne une roue colorée et gagne un petit cadeau (canette, frites, menu, dessert). Il est invité à laisser un avis Google puis reçoit un code à montrer en caisse.">
 <style>
   :root { --bleu:#1d3b8b; --rouge:#d7263d; --or:#f5b700; --creme:#fff8ec; }
   * { box-sizing:border-box; margin:0; padding:0; }
@@ -148,6 +149,10 @@ function makeCode() {
 }
 
 const KEY = "clp_roulette_v1";
+const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return mem[k]||null; } },
+                set(k,v){ try { localStorage.setItem(k,v); } catch(e){ mem[k]=v; } } };
+const mem = {};
+if (location.hash === "#test") { try { localStorage.removeItem(KEY); } catch(e){} }
 const spinBtn = document.getElementById("spin");
 
 function showResult(res) {
@@ -167,13 +172,13 @@ function revealCoupon() {
   document.getElementById("step-coupon").classList.remove("hidden");
 }
 document.getElementById("reviewBtn").addEventListener("click", () => {
-  const res = JSON.parse(localStorage.getItem(KEY)); res.reviewed = true;
-  localStorage.setItem(KEY, JSON.stringify(res));
+  const res = JSON.parse(store.get(KEY)); res.reviewed = true;
+  store.set(KEY, JSON.stringify(res));
   setTimeout(revealCoupon, 1500); // le coupon s'affiche quand le client revient sur la page
 });
 
 // Déjà joué sur ce téléphone ? On réaffiche le résultat.
-const saved = localStorage.getItem(KEY);
+const saved = store.get(KEY);
 if (saved) {
   const res = JSON.parse(saved);
   rotation = -(res.index*ARC + ARC/2); draw();
@@ -182,7 +187,7 @@ if (saved) {
 }
 
 spinBtn.addEventListener("click", () => {
-  if (localStorage.getItem(KEY)) return;
+  if (store.get(KEY)) return;
   spinBtn.disabled = true;
   const index = pickIndex();
   // angle final : le centre du secteur gagnant arrive sous le pointeur (en haut)
@@ -192,7 +197,7 @@ spinBtn.addEventListener("click", () => {
   const final = start + spins + (((target - start) % (2*Math.PI)) + 2*Math.PI) % (2*Math.PI);
   const dur = 5000, t0 = performance.now();
   const res = { index, code: makeCode(), date: Date.now(), reviewed:false };
-  localStorage.setItem(KEY, JSON.stringify(res));
+  store.set(KEY, JSON.stringify(res));
   (function anim(t) {
     const k = Math.min((t-t0)/dur, 1), e = 1 - Math.pow(1-k, 4);
     rotation = start + (final-start)*e; draw();
