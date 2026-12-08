@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Chez le Parisien – La Roue des Cadeaux</title>
+<style>
+  :root { --bleu:#1d3b8b; --rouge:#d7263d; --or:#f5b700; --creme:#fff8ec; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(circle at top, #2b4fb3 0%, var(--bleu) 60%, #10224f 100%);
+    color:#fff; min-height:100vh; display:flex; flex-direction:column; align-items:center;
+    padding:24px 16px 40px; text-align:center;
+  }
+  h1 { font-size:1.9rem; letter-spacing:.5px; }
+  h1 span { color:var(--or); }
+  .sub { opacity:.85; margin:6px 0 18px; font-size:1rem; }
+  .wheel-wrap { position:relative; width:min(88vw,380px); aspect-ratio:1; }
+  canvas { width:100%; height:100%; border-radius:50%;
+    box-shadow:0 0 0 8px var(--or), 0 0 0 14px #fff, 0 12px 40px rgba(0,0,0,.5); }
+  .pointer { position:absolute; top:-18px; left:50%; transform:translateX(-50%);
+    width:0; height:0; border-left:20px solid transparent; border-right:20px solid transparent;
+    border-top:38px solid var(--rouge); filter:drop-shadow(0 3px 3px rgba(0,0,0,.4)); z-index:2; }
+  .hub { position:absolute; inset:0; margin:auto; width:22%; height:22%; border-radius:50%;
+    background:#fff; border:5px solid var(--or); display:flex; align-items:center; justify-content:center;
+    font-weight:800; color:var(--bleu); font-size:.8rem; line-height:1.1; }
+  button, .btn {
+    display:inline-block; margin-top:26px; padding:16px 34px; border:0; border-radius:50px;
+    font-size:1.2rem; font-weight:800; cursor:pointer; text-decoration:none;
+    background:var(--rouge); color:#fff; box-shadow:0 6px 0 #8f1424; transition:transform .1s;
+  }
+  button:active, .btn:active { transform:translateY(4px); box-shadow:0 2px 0 #8f1424; }
+  button:disabled { opacity:.5; cursor:default; }
+  .btn.google { background:#fff; color:#222; box-shadow:0 6px 0 #bbb; display:flex; align-items:center; gap:10px; justify-content:center; }
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.7); display:none; align-items:center; justify-content:center; padding:16px; z-index:10; }
+  .modal.show { display:flex; }
+  .card { background:var(--creme); color:#222; border-radius:20px; padding:28px 22px; width:100%; max-width:400px; animation:pop .35s ease; }
+  @keyframes pop { from { transform:scale(.6); opacity:0 } to { transform:scale(1); opacity:1 } }
+  .card h2 { color:var(--rouge); font-size:1.6rem; }
+  .prize { font-size:1.9rem; font-weight:900; color:var(--bleu); margin:12px 0; }
+  .card p { margin:8px 0; line-height:1.4; }
+  .coupon { margin-top:16px; border:3px dashed var(--bleu); border-radius:14px; padding:14px; background:#fff; }
+  .coupon .code { font-family:monospace; font-size:1.6rem; font-weight:900; letter-spacing:3px; color:var(--rouge); }
+  .coupon small { display:block; color:#666; margin-top:6px; }
+  .hidden { display:none !important; }
+  .note { margin-top:18px; font-size:.8rem; opacity:.7; max-width:380px; }
+</style>
+</head>
+<body>
+  <h1>🎡 Chez le <span>Parisien</span></h1>
+  <p class="sub">Tournez la roue et gagnez un cadeau !</p>
+
+  <div class="wheel-wrap">
+    <div class="pointer"></div>
+    <canvas id="wheel" width="760" height="760"></canvas>
+    <div class="hub">CHEZ LE<br>PARISIEN</div>
+  </div>
+
+  <button id="spin">TOURNER LA ROUE</button>
+  <p class="note">1 participation par personne. Cadeau valable 30 jours sur présentation du code en caisse.</p>
+
+  <div class="modal" id="modal">
+    <div class="card">
+      <h2 id="title">🎉 Bravo !</h2>
+      <div class="prize" id="prize"></div>
+
+      <!-- Étape 1 : avis Google -->
+      <div id="step-review">
+        <p>Pour débloquer votre cadeau, laissez-nous un petit avis sur Google 🙏</p>
+        <a class="btn google" id="reviewBtn" target="_blank" rel="noopener">
+          <svg width="22" height="22" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+          Laisser un avis Google
+        </a>
+      </div>
+
+      <!-- Étape 2 : coupon -->
+      <div id="step-coupon" class="hidden">
+        <p>Merci pour votre avis ! ❤️<br>Montrez cet écran en caisse :</p>
+        <div class="coupon">
+          <div><strong id="couponPrize"></strong></div>
+          <div class="code" id="code"></div>
+          <small id="date"></small>
+        </div>
+      </div>
+
+      <!-- Perdu -->
+      <div id="step-lost" class="hidden">
+        <p>Pas de chance cette fois… Revenez nous voir bientôt ! 😉</p>
+        <a class="btn google" id="reviewBtn2" target="_blank" rel="noopener">Laisser un avis Google</a>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ===================== À PERSONNALISER ===================== */
+// Lien direct vers la page d'avis Google de Chez le Parisien.
+// Récupérez-le dans Google Business Profile > "Demander des avis" (format https://g.page/r/XXXX/review)
+const GOOGLE_REVIEW_URL = "https://search.google.com/local/writereview?placeid=VOTRE_PLACE_ID";
+const FALLBACK_URL = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("Chez le Parisien");
+
+// Lots : label affiché, poids (plus c'est grand, plus c'est fréquent), couleur
+const PRIZES = [
+  { label:"Canette offerte",  short:"CANETTE",   weight:30, color:"#d7263d" },
+  { label:"Menu offert",      short:"MENU",      weight:3,  color:"#1d3b8b" },
+  { label:"Frites offertes",  short:"FRITES",    weight:20, color:"#f5b700" },
+  { label:"Dessert offert",   short:"DESSERT",   weight:12, color:"#2a9d8f" },
+  { label:"-10% sur l'addition", short:"-10%",   weight:15, color:"#e76f51" },
+  { label:"Café offert",      short:"CAFÉ",      weight:10, color:"#6a4c93" },
+  { label:"Perdu",            short:"PERDU",     weight:10, color:"#555555", lost:true },
+];
+/* =========================================================== */
+
+const reviewUrl = GOOGLE_REVIEW_URL.includes("VOTRE_PLACE_ID") ? FALLBACK_URL : GOOGLE_REVIEW_URL;
+document.getElementById("reviewBtn").href = reviewUrl;
+document.getElementById("reviewBtn2").href = reviewUrl;
+
+const canvas = document.getElementById("wheel"), ctx = canvas.getContext("2d");
+const N = PRIZES.length, ARC = 2*Math.PI/N, R = canvas.width/2;
+let rotation = 0;
+
+function draw() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  for (let i=0;i<N;i++) {
+    const a = rotation + i*ARC - Math.PI/2;
+    ctx.beginPath(); ctx.moveTo(R,R); ctx.arc(R,R,R,a,a+ARC); ctx.closePath();
+    ctx.fillStyle = PRIZES[i].color; ctx.fill();
+    ctx.strokeStyle="#fff"; ctx.lineWidth=4; ctx.stroke();
+    ctx.save(); ctx.translate(R,R); ctx.rotate(a+ARC/2);
+    ctx.textAlign="right"; ctx.fillStyle="#fff"; ctx.font="bold 40px system-ui, sans-serif";
+    ctx.shadowColor="rgba(0,0,0,.4)"; ctx.shadowBlur=4;
+    ctx.fillText(PRIZES[i].short, R-30, 14);
+    ctx.restore();
+  }
+}
+draw();
+
+function pickIndex() {
+  const total = PRIZES.reduce((s,p)=>s+p.weight,0);
+  let r = Math.random()*total;
+  for (let i=0;i<N;i++) { r -= PRIZES[i].weight; if (r<0) return i; }
+  return N-1;
+}
+function makeCode() {
+  const c = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let s = "CLP-";
+  for (let i=0;i<5;i++) s += c[Math.floor(Math.random()*c.length)];
+  return s;
+}
+
+const KEY = "clp_roulette_v1";
+const spinBtn = document.getElementById("spin");
+
+function showResult(res) {
+  const p = PRIZES[res.index];
+  document.getElementById("modal").classList.add("show");
+  document.getElementById("prize").textContent = p.lost ? "😢 Perdu" : "🎁 " + p.label;
+  document.getElementById("title").textContent = p.lost ? "Oh non…" : "🎉 Bravo !";
+  if (p.lost) { document.getElementById("step-review").classList.add("hidden"); document.getElementById("step-lost").classList.remove("hidden"); return; }
+  document.getElementById("couponPrize").textContent = p.label;
+  document.getElementById("code").textContent = res.code;
+  const d = new Date(res.date), exp = new Date(res.date + 30*864e5);
+  document.getElementById("date").textContent = "Gagné le " + d.toLocaleDateString("fr-FR") + " · valable jusqu'au " + exp.toLocaleDateString("fr-FR");
+  if (res.reviewed) revealCoupon();
+}
+function revealCoupon() {
+  document.getElementById("step-review").classList.add("hidden");
+  document.getElementById("step-coupon").classList.remove("hidden");
+}
+document.getElementById("reviewBtn").addEventListener("click", () => {
+  const res = JSON.parse(localStorage.getItem(KEY)); res.reviewed = true;
+  localStorage.setItem(KEY, JSON.stringify(res));
+  setTimeout(revealCoupon, 1500); // le coupon s'affiche quand le client revient sur la page
+});
+
+// Déjà joué sur ce téléphone ? On réaffiche le résultat.
+const saved = localStorage.getItem(KEY);
+if (saved) {
+  const res = JSON.parse(saved);
+  rotation = -(res.index*ARC + ARC/2); draw();
+  spinBtn.textContent = "Déjà joué ✔"; spinBtn.disabled = true;
+  showResult(res);
+}
+
+spinBtn.addEventListener("click", () => {
+  if (localStorage.getItem(KEY)) return;
+  spinBtn.disabled = true;
+  const index = pickIndex();
+  // angle final : le centre du secteur gagnant arrive sous le pointeur (en haut)
+  const jitter = (Math.random()-0.5)*ARC*0.7;
+  const target = -(index*ARC + ARC/2) + jitter;
+  const start = rotation, spins = 6*2*Math.PI;
+  const final = start + spins + (((target - start) % (2*Math.PI)) + 2*Math.PI) % (2*Math.PI);
+  const dur = 5000, t0 = performance.now();
+  const res = { index, code: makeCode(), date: Date.now(), reviewed:false };
+  localStorage.setItem(KEY, JSON.stringify(res));
+  (function anim(t) {
+    const k = Math.min((t-t0)/dur, 1), e = 1 - Math.pow(1-k, 4);
+    rotation = start + (final-start)*e; draw();
+    if (k<1) requestAnimationFrame(anim);
+    else { spinBtn.textContent = "Déjà joué ✔"; setTimeout(()=>showResult(res), 400); }
+  })(t0);
+});
+</script>
+</body>
+</html>
