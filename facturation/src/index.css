@@ -1,39 +1,74 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: "Inter Tight", Inter, system-ui, sans-serif;
+}
+
+html {
+  background: #3d2b20;
+}
+
 body {
   @apply min-h-screen text-white antialiased;
+  font-family: var(--font-sans);
   background:
-    radial-gradient(circle at 15% 10%, rgba(56, 189, 248, 0.18), transparent 40%),
-    radial-gradient(circle at 85% 90%, rgba(16, 185, 129, 0.15), transparent 40%),
-    #0b1120;
-  font-family: Inter, system-ui, sans-serif;
+    radial-gradient(ellipse 60% 45% at 72% 18%, rgba(255, 233, 204, 0.75), transparent 70%),
+    radial-gradient(ellipse 40% 60% at 8% 40%, rgba(60, 40, 28, 0.55), transparent 70%),
+    linear-gradient(180deg, #c9ae90 0%, #a8876a 42%, #7a5c45 70%, #3d2b20 100%);
+  background-attachment: fixed;
+}
+
+/* Décor flou derrière le verre : lampe, plante, sol */
+.scene {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  filter: blur(7px);
 }
 
 @layer components {
+  /* Grand panneau de verre fumé (comme la maquette) */
+  .glass-panel {
+    @apply rounded-[28px] border border-white/20 bg-[#2a1f18]/45 shadow-[0_30px_80px_-20px_rgba(20,10,5,0.6)] backdrop-blur-2xl;
+  }
+  /* Carte de verre dépoli clair — classe du composant StatsCard */
   .glass-card {
-    @apply border border-white/10 bg-white/5 shadow-xl backdrop-blur-xl;
+    @apply border border-white/60 bg-white/60 text-stone-800 shadow-[0_10px_30px_-12px_rgba(40,20,10,0.45)] backdrop-blur-xl;
+  }
+  /* Carte de verre sombre (pipeline) */
+  .glass-dark {
+    @apply border border-white/15 bg-gradient-to-br from-[#3a2c22]/85 to-[#1c1410]/85 shadow-2xl backdrop-blur-xl;
+  }
+  /* Blocs internes au panneau sombre (formulaires, tableaux) */
+  .glass-soft {
+    @apply border border-white/10 bg-white/[0.06];
   }
   .input {
-    @apply w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white placeholder-white/30 outline-none focus:border-sky-400/60;
+    @apply w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-sm text-white placeholder-white/40 outline-none focus:border-emerald-300/70;
   }
   .input option {
-    @apply bg-slate-900;
+    @apply bg-stone-900;
   }
   .label {
-    @apply mb-1 block text-xs font-medium uppercase tracking-wide text-white/50;
+    @apply mb-1 block text-xs font-medium text-white/60;
   }
   .btn {
-    @apply inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition;
+    @apply inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition;
   }
   .btn-primary {
-    @apply bg-gradient-to-r from-sky-500 to-emerald-500 text-white hover:opacity-90;
+    @apply bg-white text-stone-900 shadow hover:bg-white/90;
   }
   .btn-ghost {
-    @apply border border-white/10 bg-white/5 text-white/80 hover:bg-white/10;
+    @apply border border-white/20 bg-white/10 text-white hover:bg-white/20;
+  }
+  .pill-nav {
+    @apply flex items-center gap-1 rounded-full border border-white/20 bg-white/10 p-1;
   }
 }
 
 @media print {
   body { background: white !important; }
-  .no-print { display: none !important; }
+  .no-print, .scene { display: none !important; }
+  .glass-panel { background: none !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; }
 }

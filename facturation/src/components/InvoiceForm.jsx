@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Plus, Trash2, Save, X } from 'lucide-react';
-import { CATALOGUE } from '../data';
+import { CATALOGUE, isoLocal } from '../data';
 import { eur, totaux } from '../utils';
 
 const vide = (id) => ({
   id,
-  date: new Date().toISOString().slice(0, 10),
+  date: isoLocal(new Date()),
   statut: 'brouillon',
   client: { nom: '', adresse: '', tel: '' },
   vehicule: { immat: '', marque: '', modele: '' },
@@ -54,16 +54,16 @@ export default function InvoiceForm({ initial, numero, onSave, onCancel }) {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <section className="glass-card space-y-3 rounded-2xl p-5">
-          <h3 className="font-semibold text-sky-300">Client</h3>
+        <section className="glass-soft space-y-3 rounded-2xl p-5">
+          <h3 className="font-semibold text-emerald-200">Client</h3>
           <Field label="Nom" required value={f.client.nom} onChange={set('client', 'nom')} />
           <Field label="Adresse" value={f.client.adresse} onChange={set('client', 'adresse')} />
           <Field label="Téléphone" value={f.client.tel} onChange={set('client', 'tel')} />
           <Field label="Date" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />
         </section>
 
-        <section className="glass-card space-y-3 rounded-2xl p-5">
-          <h3 className="font-semibold text-sky-300">Véhicule</h3>
+        <section className="glass-soft space-y-3 rounded-2xl p-5">
+          <h3 className="font-semibold text-emerald-200">Véhicule</h3>
           <Field
             label="Immatriculation"
             required
@@ -77,8 +77,8 @@ export default function InvoiceForm({ initial, numero, onSave, onCancel }) {
           <Field label="Modèle" value={f.vehicule.modele} onChange={set('vehicule', 'modele')} />
         </section>
 
-        <section className="glass-card space-y-3 rounded-2xl p-5">
-          <h3 className="font-semibold text-sky-300">Assurance</h3>
+        <section className="glass-soft space-y-3 rounded-2xl p-5">
+          <h3 className="font-semibold text-emerald-200">Assurance</h3>
           <Field label="Compagnie" value={f.assurance.compagnie} onChange={set('assurance', 'compagnie')} />
           <Field label="N° de police" value={f.assurance.police} onChange={set('assurance', 'police')} />
           <Field label="N° de sinistre" value={f.assurance.sinistre} onChange={set('assurance', 'sinistre')} />
@@ -93,8 +93,8 @@ export default function InvoiceForm({ initial, numero, onSave, onCancel }) {
         </section>
       </div>
 
-      <section className="glass-card rounded-2xl p-5">
-        <h3 className="mb-3 font-semibold text-sky-300">Prestations</h3>
+      <section className="glass-soft rounded-2xl p-5">
+        <h3 className="mb-3 font-semibold text-emerald-200">Prestations</h3>
         <div className="space-y-2">
           {f.lignes.map((l, i) => (
             <div key={i} className="grid grid-cols-12 items-center gap-2">
@@ -165,7 +165,7 @@ export default function InvoiceForm({ initial, numero, onSave, onCancel }) {
 }
 
 const Row = ({ k, v, bold, accent }) => (
-  <div className={`flex justify-between ${bold ? 'font-bold' : ''} ${accent ? 'text-emerald-400' : ''}`}>
+  <div className={`flex justify-between ${bold ? 'font-bold' : ''} ${accent ? 'text-emerald-300' : ''}`}>
     <span className={bold || accent ? '' : 'text-white/60'}>{k}</span>
     <span>{v}</span>
   </div>

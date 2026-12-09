@@ -22,3 +22,13 @@ export function prochainNumero(factures) {
     ) + 1;
   return `F-${annee}-${String(n).padStart(4, '0')}`;
 }
+
+export const moisCle = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+
+// Liste des clés AAAA-MM des n derniers mois (le plus ancien d'abord)
+export function derniersMois(n) {
+  const now = new Date();
+  return Array.from({ length: n }, (_, i) => moisCle(new Date(now.getFullYear(), now.getMonth() - (n - 1 - i), 1)));
+}
+
+export const pct = (cur, prev) => (prev ? Math.round(((cur - prev) / prev) * 100) : cur ? 100 : 0);

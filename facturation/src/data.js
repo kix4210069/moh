@@ -14,13 +14,13 @@ export const CATALOGUE = [
 export const TVA = 0.2;
 
 export const STATUTS = {
-  brouillon: { label: 'Brouillon', cls: 'bg-white/10 text-white/70' },
-  envoyee: { label: 'Envoyée', cls: 'bg-sky-500/20 text-sky-300' },
-  payee: { label: 'Payée', cls: 'bg-emerald-500/20 text-emerald-300' },
+  brouillon: { label: 'Brouillon', cls: 'bg-white/15 text-white/80' },
+  envoyee: { label: 'Envoyée', cls: 'bg-amber-300/25 text-amber-100' },
+  payee: { label: 'Payée', cls: 'bg-emerald-400/25 text-emerald-100' },
 };
 
 export const ENTREPRISE = {
-  nom: 'Mon Entreprise Vitrage Auto',
+  nom: 'Mon Atelier Vitrage Auto',
   adresse: '1 rue Exemple, 75000 Paris',
   siret: 'SIRET 000 000 000 00000',
   tva: 'TVA FR00000000000',
@@ -51,3 +51,65 @@ export const DEMO = [
     lignes: [{ label: "Réparation d'impact", qte: 2, prix: 70 }],
   },
 ];
+
+// ---------- Jeu de démonstration (historique réaliste sur ~11 mois) ----------
+const NOMS = ['Jean Dupont', 'Sarah Martin', 'Karim Benali', 'Julie Bernard', 'Thomas Petit', 'Inès Moreau', 'Lucas Garnier', 'Camille Roux', 'Nadia Haddad', 'Hugo Lefèvre', 'Emma Fontaine', 'Yanis Mercier', 'Léa Chevalier', 'Mehdi Laurent', 'Chloé Girard', 'Antoine Blanc'];
+const VILLES = ['Lyon', 'Lille', 'Marseille', 'Nantes', 'Toulouse', 'Bordeaux', 'Paris', 'Rennes'];
+const VEHICULES = [['Peugeot', '308'], ['Renault', 'Clio V'], ['Citroën', 'C3'], ['Volkswagen', 'Golf 8'], ['Toyota', 'Yaris'], ['Dacia', 'Sandero'], ['Tesla', 'Model 3'], ['BMW', 'Série 1'], ['Renault', 'Mégane'], ['Peugeot', '2008']];
+const ASSUREURS = ['MAAF', 'AXA', 'MACIF', 'Allianz', 'Groupama', 'MATMUT', 'GMF'];
+const FORMULES = [
+  ['PBC', 'ADAS', 'KIT'],
+  ['PB', 'KIT'],
+  ['REP'],
+  ['VL'],
+  ['LAR', 'KIT'],
+  ['PB', 'KIT', 'MO'],
+  ['REP', 'REP'],
+  ['TRI'],
+];
+
+function prng(seed) {
+  return () => {
+    seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export const isoLocal = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+export function genererDemo(n = 64) {
+  const r = prng(42);
+  const pick = (a) => a[Math.floor(r() * a.length)];
+  const today = new Date();
+  const dates = Array.from({ length: n }, () => {
+    const d = new Date(today);
+    d.setDate(d.getDate() - Math.floor(r() * 330));
+    return d;
+  }).sort((a, b) => a - b);
+  const compteurs = {};
+  return dates.map((d) => {
+    const annee = d.getFullYear();
+    compteurs[annee] = (compteurs[annee] || 0) + 1;
+    const age = (today - d) / 864e5;
+    const statut = age > 30 ? (r() < 0.92 ? 'payee' : 'envoyee') : age > 7 ? (r() < 0.5 ? 'payee' : 'envoyee') : pick(['brouillon', 'envoyee', 'payee']);
+    const [marque, modele] = pick(VEHICULES);
+    const L = () => String.fromCharCode(65 + Math.floor(r() * 26));
+    const lignes = {};
+    for (const code of pick(FORMULES)) {
+      const c = CATALOGUE.find((x) => x.code === code);
+      lignes[code] = lignes[code] ? { ...lignes[code], qte: lignes[code].qte + 1 } : { label: c.label, qte: 1, prix: c.prix };
+    }
+    return {
+      id: `F-${annee}-${String(compteurs[annee]).padStart(4, '0')}`,
+      date: isoLocal(d),
+      statut,
+      client: { nom: pick(NOMS), adresse: `${1 + Math.floor(r() * 80)} rue de la République, ${pick(VILLES)}`, tel: `06 ${Math.floor(10 + r() * 89)} ${Math.floor(10 + r() * 89)} ${Math.floor(10 + r() * 89)} ${Math.floor(10 + r() * 89)}` },
+      vehicule: { immat: `${L()}${L()}-${Math.floor(100 + r() * 899)}-${L()}${L()}`, marque, modele },
+      assurance: { compagnie: pick(ASSUREURS), police: `P-${Math.floor(1e5 + r() * 9e5)}`, sinistre: `S-${annee}-${Math.floor(1000 + r() * 8999)}`, franchise: pick([0, 0, 50, 75, 100]) },
+      lignes: Object.values(lignes),
+    };
+  });
+}
