@@ -41,7 +41,7 @@ export default function InvoiceForm({ initial, numero, onSave, onCancel }) {
     <form onSubmit={submit} className="space-y-6">
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-semibold">
-          {initial ? 'Modifier' : 'Nouvelle'} facture <span className="text-white/50">{f.id}</span>
+          {initial ? 'Modifier' : 'Nouvelle'} facture <span className="text-stone-500">{f.id}</span>
         </h2>
         <div className="flex gap-2">
           <button type="button" onClick={onCancel} className="btn btn-ghost">
@@ -55,7 +55,7 @@ export default function InvoiceForm({ initial, numero, onSave, onCancel }) {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <section className="glass-soft space-y-3 rounded-2xl p-5">
-          <h3 className="font-semibold text-(--accent-soft)">Client</h3>
+          <h3 className="font-semibold text-(--accent-text)">Client</h3>
           <Field label="Nom" required value={f.client.nom} onChange={set('client', 'nom')} />
           <Field label="Adresse" value={f.client.adresse} onChange={set('client', 'adresse')} />
           <Field label="Téléphone" value={f.client.tel} onChange={set('client', 'tel')} />
@@ -63,7 +63,7 @@ export default function InvoiceForm({ initial, numero, onSave, onCancel }) {
         </section>
 
         <section className="glass-soft space-y-3 rounded-2xl p-5">
-          <h3 className="font-semibold text-(--accent-soft)">Véhicule</h3>
+          <h3 className="font-semibold text-(--accent-text)">Véhicule</h3>
           <Field
             label="Immatriculation"
             required
@@ -78,7 +78,7 @@ export default function InvoiceForm({ initial, numero, onSave, onCancel }) {
         </section>
 
         <section className="glass-soft space-y-3 rounded-2xl p-5">
-          <h3 className="font-semibold text-(--accent-soft)">Assurance</h3>
+          <h3 className="font-semibold text-(--accent-text)">Assurance</h3>
           <Field label="Compagnie" value={f.assurance.compagnie} onChange={set('assurance', 'compagnie')} />
           <Field label="N° de police" value={f.assurance.police} onChange={set('assurance', 'police')} />
           <Field label="N° de sinistre" value={f.assurance.sinistre} onChange={set('assurance', 'sinistre')} />
@@ -94,7 +94,7 @@ export default function InvoiceForm({ initial, numero, onSave, onCancel }) {
       </div>
 
       <section className="glass-soft rounded-2xl p-5">
-        <h3 className="mb-3 font-semibold text-(--accent-soft)">Prestations</h3>
+        <h3 className="mb-3 font-semibold text-(--accent-text)">Prestations</h3>
         <div className="space-y-2">
           {f.lignes.map((l, i) => (
             <div key={i} className="grid grid-cols-12 items-center gap-2">
@@ -128,7 +128,7 @@ export default function InvoiceForm({ initial, numero, onSave, onCancel }) {
                 value={l.prix}
                 onChange={(e) => setLigne(i, 'prix', e.target.value)}
               />
-              <span className="col-span-1 text-right text-sm text-white/70">{eur(l.qte * l.prix)}</span>
+              <span className="col-span-1 text-right text-sm text-stone-600">{eur(l.qte * l.prix)}</span>
               <button
                 type="button"
                 onClick={() => setF({ ...f, lignes: f.lignes.filter((_, j) => j !== i) })}
@@ -165,8 +165,8 @@ export default function InvoiceForm({ initial, numero, onSave, onCancel }) {
 }
 
 const Row = ({ k, v, bold, accent }) => (
-  <div className={`flex justify-between ${bold ? 'font-bold' : ''} ${accent ? 'text-(--accent-soft)' : ''}`}>
-    <span className={bold || accent ? '' : 'text-white/60'}>{k}</span>
+  <div className={`flex justify-between ${bold ? 'font-bold' : ''} ${accent ? 'text-(--accent-text)' : ''}`}>
+    <span className={bold || accent ? '' : 'text-stone-500'}>{k}</span>
     <span>{v}</span>
   </div>
 );

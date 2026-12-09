@@ -15,85 +15,80 @@
   --accent-2-ink: #ffffff;
 }
 
-/* Voile coloré qui teinte le décor aux couleurs de la marque */
+/* Voile coloré qui teinte le givre aux couleurs de la marque */
 .tint {
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 70% 60% at 80% 15%, var(--accent), transparent 70%),
-    radial-gradient(ellipse 60% 70% at 5% 90%, var(--accent-2), transparent 70%);
-  mix-blend-mode: color;
-  opacity: 0.7;
+    radial-gradient(ellipse 55% 50% at 85% 10%, var(--accent), transparent 70%),
+    radial-gradient(ellipse 50% 55% at 5% 95%, var(--accent-2), transparent 70%);
+  opacity: 0.22;
   transition: background 0.6s;
 }
 
 html {
-  background: #3d2b20;
+  background: #eef3f7;
 }
 
 body {
-  @apply min-h-screen text-white antialiased;
+  @apply min-h-screen text-stone-900 antialiased;
   isolation: isolate; /* le décor (z-index -1) passe devant le fond */
   font-family: var(--font-sans);
   background:
-    radial-gradient(ellipse 60% 45% at 72% 18%, rgba(255, 233, 204, 0.75), transparent 70%),
-    radial-gradient(ellipse 40% 60% at 8% 40%, rgba(60, 40, 28, 0.55), transparent 70%),
-    linear-gradient(180deg, #c9ae90 0%, #a8876a 42%, #7a5c45 70%, #3d2b20 100%);
+    radial-gradient(ellipse 60% 50% at 20% 0%, #ffffff, transparent 70%),
+    radial-gradient(ellipse 50% 40% at 90% 100%, #ffffff, transparent 70%),
+    linear-gradient(160deg, #f7fafc 0%, #e9f0f5 50%, #f4f7fa 100%);
   background-attachment: fixed;
 }
 
-/* Décor flou derrière le verre : lampe, plante, sol */
+/* Givre : formes floues derrière le verre */
 .scene {
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  filter: blur(7px);
+  filter: blur(40px);
 }
 
 @layer components {
-  /* Grand panneau de verre fumé (comme la maquette) */
+  /* Grand panneau de verre blanc dépoli */
   .glass-panel {
-    @apply rounded-[28px] border border-white/20 shadow-[0_30px_80px_-20px_rgba(20,10,5,0.6)] backdrop-blur-2xl;
+    @apply rounded-[28px] border border-white/90 shadow-[0_30px_80px_-30px_rgba(30,50,70,0.35),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-2xl;
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.45));
   }
-  .glass-panel {
-    background: color-mix(in srgb, color-mix(in srgb, #2a1f18 85%, var(--accent)) 45%, transparent);
-  }
-  /* Carte de verre dépoli clair — classe du composant StatsCard */
+  /* Carte de verre givré — classe du composant StatsCard */
   .glass-card {
-    @apply border border-white/60 bg-white/60 text-stone-800 shadow-[0_10px_30px_-12px_rgba(40,20,10,0.45)] backdrop-blur-xl;
+    @apply border border-white text-stone-800 shadow-[0_12px_30px_-14px_rgba(30,50,70,0.3)] backdrop-blur-xl;
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.6));
   }
-  /* Carte de verre sombre (pipeline) */
+  /* Carte de verre sombre (encours), teintée par la marque */
   .glass-dark {
     @apply border border-white/15 shadow-2xl backdrop-blur-xl;
-    background: linear-gradient(135deg, color-mix(in srgb, color-mix(in srgb, #3a2c22 78%, var(--accent)) 88%, transparent), color-mix(in srgb, #1c1410 88%, transparent));
+    background: linear-gradient(135deg, color-mix(in srgb, #1f2937 75%, var(--accent)), #111827);
   }
-  /* Blocs internes au panneau sombre (formulaires, tableaux) */
+  /* Blocs internes au panneau (formulaires, tableaux) */
   .glass-soft {
-    @apply border border-white/10 bg-white/[0.06];
+    @apply border border-white bg-white/55 shadow-[0_8px_24px_-16px_rgba(30,50,70,0.25)];
   }
   .input {
-    @apply w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-sm text-white placeholder-white/40 outline-none focus:border-(--accent-soft);
-  }
-  .input option {
-    @apply bg-stone-900;
+    @apply w-full rounded-xl border border-stone-200 bg-white/85 px-3 py-2 text-sm text-stone-900 placeholder-stone-400 outline-none focus:border-(--accent) focus:ring-2 focus:ring-(--accent)/20;
   }
   .label {
-    @apply mb-1 block text-xs font-medium text-white/60;
+    @apply mb-1 block text-xs font-medium text-stone-500;
   }
   .btn {
     @apply inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition;
   }
   .btn-primary {
-    @apply bg-white text-stone-900 shadow hover:bg-white/90;
+    @apply bg-(--accent) text-(--accent-ink) shadow-[0_6px_16px_-6px_var(--accent)] hover:brightness-110;
   }
   .btn-ghost {
-    @apply border border-white/20 bg-white/10 text-white hover:bg-white/20;
+    @apply border border-stone-200 bg-white/80 text-stone-700 hover:bg-white;
   }
   .pill-nav {
-    @apply flex items-center gap-1 rounded-full border border-white/20 bg-white/10 p-1;
+    @apply flex items-center gap-1 rounded-full border border-white bg-white/60 p-1 shadow-inner;
   }
 }
 

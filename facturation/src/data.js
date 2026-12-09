@@ -14,9 +14,9 @@ export const CATALOGUE = [
 export const TVA = 0.2;
 
 export const STATUTS = {
-  brouillon: { label: 'Brouillon', cls: 'bg-white/15 text-white/80' },
-  envoyee: { label: 'Envoyée', cls: 'bg-amber-300/25 text-amber-100' },
-  payee: { label: 'Payée', cls: 'bg-emerald-400/25 text-emerald-100' },
+  brouillon: { label: 'Brouillon', cls: 'bg-stone-900/5 text-stone-600' },
+  envoyee: { label: 'Envoyée', cls: 'bg-amber-100 text-amber-800' },
+  payee: { label: 'Payée', cls: 'bg-emerald-100 text-emerald-800' },
 };
 
 export const ENTREPRISE = {

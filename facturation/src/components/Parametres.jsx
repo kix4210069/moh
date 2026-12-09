@@ -16,7 +16,7 @@ function Pastille({ couleur, actif, onClick, titre }) {
       type="button"
       title={`${titre} ${couleur}`}
       onClick={onClick}
-      className={`h-11 w-11 rounded-full border-2 transition ${actif ? 'scale-110 border-white' : 'border-white/30 hover:scale-105'}`}
+      className={`h-11 w-11 rounded-full border-2 transition ${actif ? 'scale-110 border-stone-900' : 'border-stone-200 hover:scale-105'}`}
       style={{ background: couleur }}
     />
   );
@@ -51,21 +51,21 @@ export default function Parametres({ parametres, setParametres }) {
     <section className="grid gap-6 lg:grid-cols-12">
       <div className="lg:col-span-12">
         <h1 className="text-3xl font-semibold tracking-tight">Paramètres</h1>
-        <p className="text-sm text-white/60">
+        <p className="text-sm text-stone-500">
           Ajoute le logo de l'entreprise : l'application et les factures prennent automatiquement ses couleurs.
         </p>
       </div>
 
       {/* Logo + couleurs */}
       <div className="glass-soft space-y-5 rounded-2xl p-5 lg:col-span-7">
-        <h3 className="font-semibold text-(--accent-soft)">Logo et couleurs</h3>
+        <h3 className="font-semibold text-(--accent-text)">Logo et couleurs</h3>
 
         <div
           onDragOver={(e) => { e.preventDefault(); setGlisse(true); }}
           onDragLeave={() => setGlisse(false)}
           onDrop={(e) => { e.preventDefault(); setGlisse(false); importer(e.dataTransfer.files[0]); }}
           className={`flex flex-col items-center gap-4 rounded-2xl border-2 border-dashed p-6 text-center transition sm:flex-row sm:text-left ${
-            glisse ? 'border-(--accent-soft) bg-white/10' : 'border-white/20'
+            glisse ? 'border-(--accent) bg-white/70' : 'border-stone-300'
           }`}
         >
           <div className="grid h-28 w-28 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white p-2 shadow-inner">
@@ -76,7 +76,7 @@ export default function Parametres({ parametres, setParametres }) {
             )}
           </div>
           <div className="flex-1 space-y-3">
-            <p className="text-sm text-white/70">Glisse le logo ici, ou</p>
+            <p className="text-sm text-stone-600">Glisse le logo ici, ou</p>
             <div className="flex flex-wrap justify-center gap-2 sm:justify-start">
               <button type="button" onClick={() => fichier.current.click()} className="btn btn-primary">
                 {etat === 'analyse' ? <Loader2 size={16} className="animate-spin" /> : <ImagePlus size={16} />}
@@ -99,14 +99,14 @@ export default function Parametres({ parametres, setParametres }) {
               className="hidden"
               onChange={(e) => { importer(e.target.files[0]); e.target.value = ''; }}
             />
-            {etat && etat !== 'analyse' && <p className="text-xs text-amber-200">{etat}</p>}
+            {etat && etat !== 'analyse' && <p className="text-xs text-amber-700">{etat}</p>}
           </div>
         </div>
 
         {palette.length > 0 && (
           <div>
             <p className="label flex items-center gap-1.5"><Wand2 size={12} /> Couleurs trouvées dans le logo</p>
-            <p className="mb-3 text-xs text-white/50">Clic : couleur principale · Maj + clic : couleur secondaire</p>
+            <p className="mb-3 text-xs text-stone-500">Clic : couleur principale · Maj + clic : couleur secondaire</p>
             <div className="flex flex-wrap gap-3">
               {palette.map((c) => (
                 <Pastille
@@ -125,7 +125,7 @@ export default function Parametres({ parametres, setParametres }) {
           {[['primary', 'Couleur principale'], ['secondary', 'Couleur secondaire']].map(([k, label]) => (
             <div key={k}>
               <label className="label">{label}</label>
-              <div className="flex items-center gap-3 rounded-xl border border-white/15 bg-white/10 p-2">
+              <div className="flex items-center gap-3 rounded-xl border border-stone-200 bg-white/70 p-2">
                 <input
                   type="color"
                   value={theme[k]}
@@ -146,7 +146,7 @@ export default function Parametres({ parametres, setParametres }) {
       {/* Aperçu + coordonnées */}
       <div className="space-y-6 lg:col-span-5">
         <div className="glass-soft rounded-2xl p-5">
-          <h3 className="mb-4 font-semibold text-(--accent-soft)">Aperçu</h3>
+          <h3 className="mb-4 font-semibold text-(--accent-text)">Aperçu</h3>
           <div className="space-y-3">
             <div className="flex items-center gap-2">
               <span className="rounded-full bg-(--accent) px-4 py-1.5 text-sm text-(--accent-ink)">Onglet actif</span>
@@ -166,14 +166,14 @@ export default function Parametres({ parametres, setParametres }) {
             <p className="rounded-xl bg-white p-3 text-sm font-bold" style={{ color: 'var(--accent-text)' }}>
               FACTURE F-2026-0042
             </p>
-            <p className="text-xs text-white/50">
+            <p className="text-xs text-stone-500">
               Texte sur la couleur principale : {encre(theme.primary) === '#ffffff' ? 'blanc' : 'foncé'} (choisi automatiquement pour rester lisible).
             </p>
           </div>
         </div>
 
         <div className="glass-soft space-y-3 rounded-2xl p-5">
-          <h3 className="font-semibold text-(--accent-soft)">Coordonnées sur les factures</h3>
+          <h3 className="font-semibold text-(--accent-text)">Coordonnées sur les factures</h3>
           <Champ label="Nom de l'entreprise" value={entreprise.nom} onChange={setE('nom')} />
           <Champ label="Adresse" value={entreprise.adresse} onChange={setE('adresse')} />
           <Champ label="Téléphone" value={entreprise.tel} onChange={setE('tel')} />

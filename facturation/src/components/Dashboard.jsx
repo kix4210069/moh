@@ -61,22 +61,22 @@ export default function Dashboard({ factures, onNew, onList }) {
     <div className="grid gap-5 lg:grid-cols-12">
       {/* Accueil */}
       <motion.section {...fade(0)} className="lg:col-span-7">
-        <p className="text-xs text-white/60 first-letter:uppercase">
+        <p className="text-xs text-stone-500 first-letter:uppercase">
           {dateTxt} · Voici l'activité de votre atelier aujourd'hui
         </p>
-        <h1 className="mt-2 text-4xl font-semibold tracking-tight text-white sm:text-5xl">Bon retour !</h1>
+        <h1 className="mt-2 text-4xl font-semibold tracking-tight text-stone-900 sm:text-5xl">Bon retour !</h1>
         <div className="mt-5 flex flex-wrap gap-2">
           <button onClick={onNew} className="btn btn-primary">
             <FilePlus2 size={16} /> Nouvelle facture
           </button>
-          <button onClick={onList} className="btn btn-primary">
+          <button onClick={onList} className="btn btn-ghost">
             <FileText size={16} /> Voir les factures
           </button>
         </div>
-        <div className="mt-5 inline-flex flex-wrap items-center gap-4 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs text-white/80">
-          <span className="flex items-center gap-1.5"><PenLine size={14} /> <b className="text-white">{compte('brouillon')}</b> brouillons</span>
-          <span className="flex items-center gap-1.5"><Send size={14} /> <b className="text-white">{compte('envoyee')}</b> envoyées</span>
-          <span className="flex items-center gap-1.5"><CheckCircle2 size={14} /> <b className="text-white">{compte('payee')}</b> payées</span>
+        <div className="mt-5 inline-flex flex-wrap items-center gap-4 rounded-full border border-white bg-white/70 px-4 py-2 text-xs text-stone-700">
+          <span className="flex items-center gap-1.5"><PenLine size={14} /> <b className="text-stone-900">{compte('brouillon')}</b> brouillons</span>
+          <span className="flex items-center gap-1.5"><Send size={14} /> <b className="text-stone-900">{compte('envoyee')}</b> envoyées</span>
+          <span className="flex items-center gap-1.5"><CheckCircle2 size={14} /> <b className="text-stone-900">{compte('payee')}</b> payées</span>
         </div>
       </motion.section>
 

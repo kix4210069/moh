@@ -27,8 +27,8 @@ export default function InvoicePreview({ facture: f, entreprise: E, logo, onBack
         </button>
       </div>
 
-      {msg && <p className="no-print mx-auto mb-4 max-w-3xl rounded-lg bg-amber-500/15 p-3 text-sm text-amber-200">{msg}</p>}
-      <div className="mx-auto max-w-3xl rounded-2xl bg-white p-10 text-slate-800 shadow-2xl print:shadow-none">
+      {msg && <p className="no-print mx-auto mb-4 max-w-3xl rounded-lg bg-amber-100 p-3 text-sm text-amber-800">{msg}</p>}
+      <div className="mx-auto max-w-3xl rounded-2xl border border-stone-200 bg-white p-10 text-slate-800 shadow-xl print:shadow-none">
         <div className="flex justify-between">
           <div className="flex gap-4">
             {logo && <img src={logo} alt="" className="h-16 w-16 object-contain" />}

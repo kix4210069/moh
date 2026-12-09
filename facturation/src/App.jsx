@@ -87,7 +87,7 @@ export default function App() {
                   <img src={parametres.logo} alt="" className="max-h-full max-w-full object-contain" />
                 </span>
               ) : (
-                <Triangle size={18} className="fill-white/20" />
+                <Triangle size={18} className="fill-(--accent) text-(--accent)" />
               )}
               <span className="max-w-[14rem] truncate">{parametres.entreprise.nom || 'Mon atelier'}</span>
             </div>
@@ -97,13 +97,13 @@ export default function App() {
                   key={k}
                   onClick={() => setVue({ type: k })}
                   className={`relative rounded-full px-4 py-1.5 text-sm whitespace-nowrap transition ${
-                    onglet === k ? 'text-(--accent-ink)' : 'text-white/70 hover:text-white'
+                    onglet === k ? 'text-(--accent-ink)' : 'text-stone-600 hover:text-stone-900'
                   }`}
                 >
                   {onglet === k && (
                     <motion.span
                       layoutId="onglet"
-                      className="absolute inset-0 rounded-full border border-white/30 bg-(--accent) shadow-[0_0_18px_var(--accent)]"
+                      className="absolute inset-0 rounded-full border border-stone-200 bg-(--accent) shadow-[0_0_18px_var(--accent)]"
                     />
                   )}
                   <span className="relative">{label}</span>
@@ -111,8 +111,8 @@ export default function App() {
               ))}
             </nav>
             <div className="flex items-center gap-2">
-              <label className="flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-sm">
-                <Search size={14} className="text-white/60" />
+              <label className="flex items-center gap-2 rounded-full border border-white bg-white/70 px-3 py-1.5 text-sm">
+                <Search size={14} className="text-stone-500" />
                 <input
                   value={q}
                   onChange={(e) => {
@@ -120,13 +120,13 @@ export default function App() {
                     if (vue.type !== 'factures') setVue({ type: 'factures' });
                   }}
                   placeholder="Rechercher…"
-                  className="w-24 bg-transparent text-white placeholder-white/50 outline-none sm:w-32"
+                  className="w-24 bg-transparent text-stone-900 placeholder-stone-400 outline-none sm:w-32"
                 />
               </label>
-              <button title="Notifications" className="rounded-full border border-white/20 bg-white/10 p-2">
+              <button title="Notifications" className="rounded-full border border-white bg-white/70 p-2">
                 <Bell size={14} />
               </button>
-              <button title="Paramètres" onClick={() => setVue({ type: 'parametres' })} className="rounded-full border border-white/20 bg-white/10 p-2">
+              <button title="Paramètres" onClick={() => setVue({ type: 'parametres' })} className="rounded-full border border-white bg-white/70 p-2">
                 <Settings size={14} />
               </button>
               <div className="grid h-8 w-8 place-items-center rounded-full bg-(--accent-2) text-xs font-bold text-(--accent-2-ink)">
@@ -166,7 +166,7 @@ export default function App() {
               {vue.type === 'catalogue' && (
                 <section>
                   <h1 className="text-3xl font-semibold tracking-tight">Catalogue</h1>
-                  <p className="mb-5 text-sm text-white/60">Tarifs HT proposés lors de la saisie d'une facture</p>
+                  <p className="mb-5 text-sm text-stone-500">Tarifs HT proposés lors de la saisie d'une facture</p>
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {CATALOGUE.map((c) => (
                       <motion.div whileHover={{ y: -5 }} key={c.code} className="glass-card rounded-2xl p-5">
