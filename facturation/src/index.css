@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+body {
+  @apply min-h-screen text-white antialiased;
+  background:
+    radial-gradient(circle at 15% 10%, rgba(56, 189, 248, 0.18), transparent 40%),
+    radial-gradient(circle at 85% 90%, rgba(16, 185, 129, 0.15), transparent 40%),
+    #0b1120;
+  font-family: Inter, system-ui, sans-serif;
+}
+
+@layer components {
+  .glass-card {
+    @apply border border-white/10 bg-white/5 shadow-xl backdrop-blur-xl;
+  }
+  .input {
+    @apply w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white placeholder-white/30 outline-none focus:border-sky-400/60;
+  }
+  .input option {
+    @apply bg-slate-900;
+  }
+  .label {
+    @apply mb-1 block text-xs font-medium uppercase tracking-wide text-white/50;
+  }
+  .btn {
+    @apply inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition;
+  }
+  .btn-primary {
+    @apply bg-gradient-to-r from-sky-500 to-emerald-500 text-white hover:opacity-90;
+  }
+  .btn-ghost {
+    @apply border border-white/10 bg-white/5 text-white/80 hover:bg-white/10;
+  }
+}
+
+@media print {
+  body { background: white !important; }
+  .no-print { display: none !important; }
+}

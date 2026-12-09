@@ -1,0 +1,103 @@
+import { Printer, ArrowLeft } from 'lucide-react';
+import { ENTREPRISE } from '../data';
+import { eur, totaux } from '../utils';
+
+export default function InvoicePreview({ facture: f, onBack }) {
+  const t = totaux(f);
+  return (
+    <div>
+      <div className="no-print mb-4 flex justify-between">
+        <button onClick={onBack} className="btn btn-ghost">
+          <ArrowLeft size={16} /> Retour
+        </button>
+        <button onClick={() => window.print()} className="btn btn-primary">
+          <Printer size={16} /> Imprimer / PDF
+        </button>
+      </div>
+
+      <div className="mx-auto max-w-3xl rounded-2xl bg-white p-10 text-slate-800 shadow-2xl print:shadow-none">
+        <div className="flex justify-between">
+          <div>
+            <h1 className="text-xl font-bold">{ENTREPRISE.nom}</h1>
+            <p className="text-sm text-slate-500">{ENTREPRISE.adresse}</p>
+            <p className="text-sm text-slate-500">{ENTREPRISE.tel}</p>
+            <p className="text-xs text-slate-400">
+              {ENTREPRISE.siret} · {ENTREPRISE.tva}
+            </p>
+          </div>
+          <div className="text-right">
+            <h2 className="text-2xl font-bold text-sky-600">FACTURE</h2>
+            <p className="font-medium">{f.id}</p>
+            <p className="text-sm text-slate-500">{new Date(f.date).toLocaleDateString('fr-FR')}</p>
+          </div>
+        </div>
+
+        <div className="mt-8 grid grid-cols-3 gap-6 text-sm">
+          <Bloc titre="Client" lignes={[f.client.nom, f.client.adresse, f.client.tel]} />
+          <Bloc
+            titre="Véhicule"
+            lignes={[f.vehicule.immat, `${f.vehicule.marque} ${f.vehicule.modele}`]}
+          />
+          <Bloc
+            titre="Assurance"
+            lignes={[
+              f.assurance.compagnie,
+              f.assurance.police && `Police : ${f.assurance.police}`,
+              f.assurance.sinistre && `Sinistre : ${f.assurance.sinistre}`,
+            ]}
+          />
+        </div>
+
+        <table className="mt-8 w-full text-sm">
+          <thead>
+            <tr className="border-b-2 border-slate-200 text-left text-slate-500">
+              <th className="py-2">Désignation</th>
+              <th className="py-2 text-right">Qté</th>
+              <th className="py-2 text-right">PU HT</th>
+              <th className="py-2 text-right">Total HT</th>
+            </tr>
+          </thead>
+          <tbody>
+            {f.lignes.map((l, i) => (
+              <tr key={i} className="border-b border-slate-100">
+                <td className="py-2">{l.label}</td>
+                <td className="py-2 text-right">{l.qte}</td>
+                <td className="py-2 text-right">{eur(l.prix)}</td>
+                <td className="py-2 text-right">{eur(l.qte * l.prix)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <div className="mt-6 ml-auto max-w-xs space-y-1 text-sm">
+          <R k="Total HT" v={eur(t.ht)} />
+          <R k="TVA 20 %" v={eur(t.tva)} />
+          <R k="Total TTC" v={eur(t.ttc)} cls="border-t pt-1 font-bold text-base" />
+          <R k="Franchise à régler par le client" v={eur(t.franchise)} />
+          <R k="Pris en charge par l'assurance" v={eur(t.partAssurance)} cls="text-sky-700" />
+        </div>
+
+        <p className="mt-10 text-xs text-slate-400">
+          Paiement à réception. En cas de retard, pénalités au taux légal en vigueur et indemnité
+          forfaitaire de 40 € pour frais de recouvrement.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+const Bloc = ({ titre, lignes }) => (
+  <div>
+    <p className="mb-1 text-xs font-semibold uppercase text-slate-400">{titre}</p>
+    {lignes.filter(Boolean).map((l, i) => (
+      <p key={i}>{l}</p>
+    ))}
+  </div>
+);
+
+const R = ({ k, v, cls = '' }) => (
+  <div className={`flex justify-between ${cls}`}>
+    <span>{k}</span>
+    <span>{v}</span>
+  </div>
+);
