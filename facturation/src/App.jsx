@@ -34,14 +34,25 @@ function variation(factures, mois) {
 
 export default function App() {
   const [factures, setFactures] = useState(() => {
-    const saved = localStorage.getItem(KEY);
-    return saved ? JSON.parse(saved) : DEMO;
+    try {
+      const saved = localStorage.getItem(KEY);
+      return saved ? JSON.parse(saved) : DEMO;
+    } catch {
+      return DEMO;
+    }
   });
   const [vue, setVue] = useState({ type: 'liste' });
   const [q, setQ] = useState('');
   const [filtre, setFiltre] = useState('tous');
+  const [aSupprimer, setASupprimer] = useState(null);
 
-  useEffect(() => localStorage.setItem(KEY, JSON.stringify(factures)), [factures]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(factures));
+    } catch {
+      /* stockage indisponible */
+    }
+  }, [factures]);
 
   const stats = useMemo(() => {
     const ca = factures.reduce((s, f) => s + totaux(f).ttc, 0);
@@ -77,7 +88,9 @@ export default function App() {
   };
 
   const remove = (id) => {
-    if (confirm(`Supprimer la facture ${id} ?`)) setFactures((all) => all.filter((f) => f.id !== id));
+    if (aSupprimer !== id) return setASupprimer(id);
+    setFactures((all) => all.filter((f) => f.id !== id));
+    setASupprimer(null);
   };
 
   const setStatut = (id, statut) =>
@@ -227,8 +240,13 @@ export default function App() {
                           <button title="Modifier" onClick={() => setVue({ type: 'form', facture: f })} className="hover:text-amber-300">
                             <Pencil size={16} />
                           </button>
-                          <button title="Supprimer" onClick={() => remove(f.id)} className="hover:text-rose-400">
-                            <Trash2 size={16} />
+                          <button
+                            title="Supprimer"
+                            onClick={() => remove(f.id)}
+                            onBlur={() => setASupprimer(null)}
+                            className={aSupprimer === f.id ? 'rounded bg-rose-500 px-2 text-xs text-white' : 'hover:text-rose-400'}
+                          >
+                            {aSupprimer === f.id ? 'Confirmer ?' : <Trash2 size={16} />}
                           </button>
                         </div>
                       </td>

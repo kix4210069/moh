@@ -1,20 +1,34 @@
+import { useState } from 'react';
 import { Printer, ArrowLeft } from 'lucide-react';
 import { ENTREPRISE } from '../data';
 import { eur, totaux } from '../utils';
 
 export default function InvoicePreview({ facture: f, onBack }) {
   const t = totaux(f);
+  const [msg, setMsg] = useState('');
+  const imprimer = () => {
+    if (window.self !== window.top) {
+      setMsg("L'impression n'est pas disponible dans cet aperçu en ligne : lance l'app sur ton ordinateur pour imprimer ou créer un PDF.");
+      return;
+    }
+    try {
+      window.print();
+    } catch {
+      setMsg("Impression indisponible ici.");
+    }
+  };
   return (
     <div>
       <div className="no-print mb-4 flex justify-between">
         <button onClick={onBack} className="btn btn-ghost">
           <ArrowLeft size={16} /> Retour
         </button>
-        <button onClick={() => window.print()} className="btn btn-primary">
+        <button onClick={imprimer} className="btn btn-primary">
           <Printer size={16} /> Imprimer / PDF
         </button>
       </div>
 
+      {msg && <p className="no-print mx-auto mb-4 max-w-3xl rounded-lg bg-amber-500/15 p-3 text-sm text-amber-200">{msg}</p>}
       <div className="mx-auto max-w-3xl rounded-2xl bg-white p-10 text-slate-800 shadow-2xl print:shadow-none">
         <div className="flex justify-between">
           <div>
