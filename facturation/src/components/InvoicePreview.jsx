@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { Printer, ArrowLeft } from 'lucide-react';
-import { ENTREPRISE } from '../data';
 import { eur, totaux } from '../utils';
 
-export default function InvoicePreview({ facture: f, onBack }) {
+export default function InvoicePreview({ facture: f, entreprise: E, logo, onBack }) {
   const t = totaux(f);
   const [msg, setMsg] = useState('');
   const imprimer = () => {
@@ -31,16 +30,19 @@ export default function InvoicePreview({ facture: f, onBack }) {
       {msg && <p className="no-print mx-auto mb-4 max-w-3xl rounded-lg bg-amber-500/15 p-3 text-sm text-amber-200">{msg}</p>}
       <div className="mx-auto max-w-3xl rounded-2xl bg-white p-10 text-slate-800 shadow-2xl print:shadow-none">
         <div className="flex justify-between">
-          <div>
-            <h1 className="text-xl font-bold">{ENTREPRISE.nom}</h1>
-            <p className="text-sm text-slate-500">{ENTREPRISE.adresse}</p>
-            <p className="text-sm text-slate-500">{ENTREPRISE.tel}</p>
+          <div className="flex gap-4">
+            {logo && <img src={logo} alt="" className="h-16 w-16 object-contain" />}
+            <div>
+            <h1 className="text-xl font-bold">{E.nom}</h1>
+            <p className="text-sm text-slate-500">{E.adresse}</p>
+            <p className="text-sm text-slate-500">{E.tel}</p>
             <p className="text-xs text-slate-400">
-              {ENTREPRISE.siret} · {ENTREPRISE.tva}
+              {E.siret && `SIRET ${E.siret}`} {E.tva && `· TVA ${E.tva}`}
             </p>
+            </div>
           </div>
           <div className="text-right">
-            <h2 className="text-2xl font-bold text-sky-600">FACTURE</h2>
+            <h2 className="text-2xl font-bold" style={{ color: 'var(--accent-text)' }}>FACTURE</h2>
             <p className="font-medium">{f.id}</p>
             <p className="text-sm text-slate-500">{new Date(f.date).toLocaleDateString('fr-FR')}</p>
           </div>
@@ -64,7 +66,7 @@ export default function InvoicePreview({ facture: f, onBack }) {
 
         <table className="mt-8 w-full text-sm">
           <thead>
-            <tr className="border-b-2 border-slate-200 text-left text-slate-500">
+            <tr className="border-b-2 text-left text-slate-500" style={{ borderColor: 'var(--accent)' }}>
               <th className="py-2">Désignation</th>
               <th className="py-2 text-right">Qté</th>
               <th className="py-2 text-right">PU HT</th>
@@ -88,7 +90,7 @@ export default function InvoicePreview({ facture: f, onBack }) {
           <R k="TVA 20 %" v={eur(t.tva)} />
           <R k="Total TTC" v={eur(t.ttc)} cls="border-t pt-1 font-bold text-base" />
           <R k="Franchise à régler par le client" v={eur(t.franchise)} />
-          <R k="Pris en charge par l'assurance" v={eur(t.partAssurance)} cls="text-sky-700" />
+          <R k="Pris en charge par l'assurance" v={eur(t.partAssurance)} cls="font-semibold" />
         </div>
 
         <p className="mt-10 text-xs text-slate-400">

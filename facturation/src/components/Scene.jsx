@@ -1,6 +1,7 @@
 // Décor d'intérieur flou derrière le verre (lampe, plante, meuble, sol).
 export default function Scene() {
   return (
+    <>
     <svg className="scene" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs>
         <radialGradient id="glow" cx="0.5" cy="0.4" r="0.5">
@@ -35,5 +36,7 @@ export default function Scene() {
       <rect x="700" y="610" width="300" height="180" rx="40" fill="#8a6247" />
       <rect x="720" y="560" width="260" height="110" rx="40" fill="#9b7154" />
     </svg>
+    <div className="tint" />
+    </>
   );
 }

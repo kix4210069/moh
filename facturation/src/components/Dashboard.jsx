@@ -87,7 +87,7 @@ export default function Dashboard({ factures, onNew, onList }) {
         <div className="glass-dark relative rounded-2xl p-5">
           <div className="flex items-center justify-between text-xs">
             <span className="flex items-center gap-1.5 text-white/70">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> T{trimestre} · {now.getFullYear()}
+              <span className="h-1.5 w-1.5 rounded-full bg-(--accent-soft)" /> T{trimestre} · {now.getFullYear()}
             </span>
             <span className="font-semibold italic tracking-wide text-white/60">ENCOURS ASSURANCES</span>
           </div>
@@ -126,23 +126,23 @@ export default function Dashboard({ factures, onNew, onList }) {
       {/* 4 cartes StatsCard */}
       <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:col-span-5">
         <motion.div {...fade(3)}>
-          <StatsCard title="Factures du mois" value={nb[11]} change={pct(nb[11], nb[10])} note="vs mois dernier" icon={Receipt} gradient="from-emerald-500 to-teal-700">
+          <StatsCard title="Factures du mois" value={nb[11]} change={pct(nb[11], nb[10])} note="vs mois dernier" icon={Receipt} gradient="from-(--accent) to-(--accent-deep)">
             <Sparkline data={nb} />
           </StatsCard>
         </motion.div>
         <motion.div {...fade(4)}>
-          <StatsCard title="Pare-brises posés" value={pb[11]} change={pct(pb[11], pb[10])} note="vs mois dernier" icon={Car} gradient="from-stone-500 to-stone-800">
+          <StatsCard title="Pare-brises posés" value={pb[11]} change={pct(pb[11], pb[10])} note="vs mois dernier" icon={Car} gradient="from-(--accent-2) to-(--accent-deep)">
             <MiniBars data={pb.slice(-8)} />
           </StatsCard>
         </motion.div>
         <motion.div {...fade(5)}>
-          <StatsCard title="Taux d'encaissement" value={`${(taux * 100).toFixed(1).replace('.', ',')} %`} icon={GaugeIcon} gradient="from-amber-500 to-orange-700">
+          <StatsCard title="Taux d'encaissement" value={`${(taux * 100).toFixed(1).replace('.', ',')} %`} icon={GaugeIcon} gradient="from-(--accent) to-(--accent-2)">
             <Gauge value={taux} />
             <p className="text-center text-[11px] text-stone-500">{eur(paye)} encaissés</p>
           </StatsCard>
         </motion.div>
         <motion.div {...fade(6)}>
-          <StatsCard title="Panier moyen" value={eur(panier(11))} change={pct(panier(11), panier(10))} note="vs mois dernier" icon={Wallet} gradient="from-sky-600 to-indigo-700">
+          <StatsCard title="Panier moyen" value={eur(panier(11))} change={pct(panier(11), panier(10))} note="vs mois dernier" icon={Wallet} gradient="from-(--accent-2) to-(--accent)">
             <Segments value={Math.min(panier(11) / 1000, 1)} />
           </StatsCard>
         </motion.div>

@@ -4,12 +4,38 @@
   --font-sans: "Inter Tight", Inter, system-ui, sans-serif;
 }
 
+/* Couleurs de marque (remplacées par celles du logo) */
+:root {
+  --accent: #2f7d5b;
+  --accent-ink: #ffffff;
+  --accent-soft: #9cc5b3;
+  --accent-deep: #235e44;
+  --accent-text: #2f7d5b;
+  --accent-2: #d97706;
+  --accent-2-ink: #ffffff;
+}
+
+/* Voile coloré qui teinte le décor aux couleurs de la marque */
+.tint {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 70% 60% at 80% 15%, var(--accent), transparent 70%),
+    radial-gradient(ellipse 60% 70% at 5% 90%, var(--accent-2), transparent 70%);
+  mix-blend-mode: color;
+  opacity: 0.7;
+  transition: background 0.6s;
+}
+
 html {
   background: #3d2b20;
 }
 
 body {
   @apply min-h-screen text-white antialiased;
+  isolation: isolate; /* le décor (z-index -1) passe devant le fond */
   font-family: var(--font-sans);
   background:
     radial-gradient(ellipse 60% 45% at 72% 18%, rgba(255, 233, 204, 0.75), transparent 70%),
@@ -30,7 +56,10 @@ body {
 @layer components {
   /* Grand panneau de verre fumé (comme la maquette) */
   .glass-panel {
-    @apply rounded-[28px] border border-white/20 bg-[#2a1f18]/45 shadow-[0_30px_80px_-20px_rgba(20,10,5,0.6)] backdrop-blur-2xl;
+    @apply rounded-[28px] border border-white/20 shadow-[0_30px_80px_-20px_rgba(20,10,5,0.6)] backdrop-blur-2xl;
+  }
+  .glass-panel {
+    background: color-mix(in srgb, color-mix(in srgb, #2a1f18 85%, var(--accent)) 45%, transparent);
   }
   /* Carte de verre dépoli clair — classe du composant StatsCard */
   .glass-card {
@@ -38,14 +67,15 @@ body {
   }
   /* Carte de verre sombre (pipeline) */
   .glass-dark {
-    @apply border border-white/15 bg-gradient-to-br from-[#3a2c22]/85 to-[#1c1410]/85 shadow-2xl backdrop-blur-xl;
+    @apply border border-white/15 shadow-2xl backdrop-blur-xl;
+    background: linear-gradient(135deg, color-mix(in srgb, color-mix(in srgb, #3a2c22 78%, var(--accent)) 88%, transparent), color-mix(in srgb, #1c1410 88%, transparent));
   }
   /* Blocs internes au panneau sombre (formulaires, tableaux) */
   .glass-soft {
     @apply border border-white/10 bg-white/[0.06];
   }
   .input {
-    @apply w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-sm text-white placeholder-white/40 outline-none focus:border-emerald-300/70;
+    @apply w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-sm text-white placeholder-white/40 outline-none focus:border-(--accent-soft);
   }
   .input option {
     @apply bg-stone-900;
@@ -69,6 +99,6 @@ body {
 
 @media print {
   body { background: white !important; }
-  .no-print, .scene { display: none !important; }
+  .no-print, .scene, .tint { display: none !important; }
   .glass-panel { background: none !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; }
 }

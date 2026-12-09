@@ -22,8 +22,8 @@ export const STATUTS = {
 export const ENTREPRISE = {
   nom: 'Mon Atelier Vitrage Auto',
   adresse: '1 rue Exemple, 75000 Paris',
-  siret: 'SIRET 000 000 000 00000',
-  tva: 'TVA FR00000000000',
+  siret: '000 000 000 00000',
+  tva: 'FR00000000000',
   tel: '01 00 00 00 00',
 };
 

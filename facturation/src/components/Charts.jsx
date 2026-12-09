@@ -1,6 +1,6 @@
 // Petits graphiques SVG / HTML, sans bibliothèque.
 
-export function Sparkline({ data, color = '#2f7d5b' }) {
+export function Sparkline({ data, color = 'var(--accent)' }) {
   const max = Math.max(...data, 1);
   const pts = data.map((v, i) => [(i / Math.max(data.length - 1, 1)) * 100, 36 - (v / max) * 30 - 3]);
   const d = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
@@ -8,12 +8,12 @@ export function Sparkline({ data, color = '#2f7d5b' }) {
     <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="h-14 w-full">
       <defs>
         <linearGradient id="spk" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor={color} stopOpacity="0.25" />
-          <stop offset="1" stopColor={color} stopOpacity="0" />
+          <stop offset="0" style={{ stopColor: color }} stopOpacity="0.3" />
+          <stop offset="1" style={{ stopColor: color }} stopOpacity="0" />
         </linearGradient>
       </defs>
       <path d={`${d} L100,40 L0,40 Z`} fill="url(#spk)" />
-      <path d={d} fill="none" stroke={color} strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
+      <path d={d} fill="none" style={{ stroke: color }} strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }
@@ -26,7 +26,7 @@ export function MiniBars({ data }) {
         <div
           key={i}
           title={String(v)}
-          className={`flex-1 rounded-sm ${i === data.length - 1 ? 'bg-stone-800' : 'bg-stone-400/50'}`}
+          className={`flex-1 rounded-sm ${i === data.length - 1 ? 'bg-(--accent-deep)' : 'bg-stone-400/50'}`}
           style={{ height: `${Math.max((v / max) * 100, 6)}%` }}
         />
       ))}
@@ -44,7 +44,7 @@ export function Gauge({ value }) {
       <path
         d="M10,40 A30,30 0 0 1 70,40"
         fill="none"
-        stroke="#2f7d5b"
+        style={{ stroke: 'var(--accent)' }}
         strokeWidth="7"
         strokeLinecap="round"
         strokeDasharray={`${arc * v} ${arc}`}
@@ -58,7 +58,7 @@ export function Segments({ value, total = 28 }) {
   return (
     <div className="flex h-14 items-center gap-[3px]">
       {Array.from({ length: total }, (_, i) => (
-        <div key={i} className={`h-6 flex-1 rounded-[2px] ${i < on ? 'bg-emerald-600' : 'bg-stone-400/35'}`} />
+        <div key={i} className={`h-6 flex-1 rounded-[2px] ${i < on ? 'bg-(--accent)' : 'bg-stone-400/35'}`} />
       ))}
     </div>
   );
@@ -78,8 +78,8 @@ export function RevenueBars({ data, labels }) {
             <div
               key={i}
               title={d.t}
-              className={`flex-1 rounded-t-[2px] transition-colors hover:bg-emerald-600 ${
-                i === data.length - 1 ? 'bg-stone-900' : 'bg-stone-500/45'
+              className={`flex-1 rounded-t-[2px] transition-colors hover:bg-(--accent) ${
+                i === data.length - 1 ? 'bg-(--accent-deep)' : 'bg-stone-500/45'
               }`}
               style={{ height: `${Math.max((d.v / max) * 100, d.v ? 3 : 1)}%` }}
             />

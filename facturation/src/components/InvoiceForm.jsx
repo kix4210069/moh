@@ -55,7 +55,7 @@ export default function InvoiceForm({ initial, numero, onSave, onCancel }) {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <section className="glass-soft space-y-3 rounded-2xl p-5">
-          <h3 className="font-semibold text-emerald-200">Client</h3>
+          <h3 className="font-semibold text-(--accent-soft)">Client</h3>
           <Field label="Nom" required value={f.client.nom} onChange={set('client', 'nom')} />
           <Field label="Adresse" value={f.client.adresse} onChange={set('client', 'adresse')} />
           <Field label="Téléphone" value={f.client.tel} onChange={set('client', 'tel')} />
@@ -63,7 +63,7 @@ export default function InvoiceForm({ initial, numero, onSave, onCancel }) {
         </section>
 
         <section className="glass-soft space-y-3 rounded-2xl p-5">
-          <h3 className="font-semibold text-emerald-200">Véhicule</h3>
+          <h3 className="font-semibold text-(--accent-soft)">Véhicule</h3>
           <Field
             label="Immatriculation"
             required
@@ -78,7 +78,7 @@ export default function InvoiceForm({ initial, numero, onSave, onCancel }) {
         </section>
 
         <section className="glass-soft space-y-3 rounded-2xl p-5">
-          <h3 className="font-semibold text-emerald-200">Assurance</h3>
+          <h3 className="font-semibold text-(--accent-soft)">Assurance</h3>
           <Field label="Compagnie" value={f.assurance.compagnie} onChange={set('assurance', 'compagnie')} />
           <Field label="N° de police" value={f.assurance.police} onChange={set('assurance', 'police')} />
           <Field label="N° de sinistre" value={f.assurance.sinistre} onChange={set('assurance', 'sinistre')} />
@@ -94,7 +94,7 @@ export default function InvoiceForm({ initial, numero, onSave, onCancel }) {
       </div>
 
       <section className="glass-soft rounded-2xl p-5">
-        <h3 className="mb-3 font-semibold text-emerald-200">Prestations</h3>
+        <h3 className="mb-3 font-semibold text-(--accent-soft)">Prestations</h3>
         <div className="space-y-2">
           {f.lignes.map((l, i) => (
             <div key={i} className="grid grid-cols-12 items-center gap-2">
@@ -165,7 +165,7 @@ export default function InvoiceForm({ initial, numero, onSave, onCancel }) {
 }
 
 const Row = ({ k, v, bold, accent }) => (
-  <div className={`flex justify-between ${bold ? 'font-bold' : ''} ${accent ? 'text-emerald-300' : ''}`}>
+  <div className={`flex justify-between ${bold ? 'font-bold' : ''} ${accent ? 'text-(--accent-soft)' : ''}`}>
     <span className={bold || accent ? '' : 'text-white/60'}>{k}</span>
     <span>{v}</span>
   </div>
