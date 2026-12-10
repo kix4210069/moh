@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
-import { Search, Bell, Triangle, Settings, Coins } from 'lucide-react';
+import { Search, Bell, Triangle, Settings, Coins, LayoutDashboard, FolderOpen, BookOpen, Menu as MenuIcon, X, Plus } from 'lucide-react';
 import Scene from './components/Scene';
 import Dashboard from './components/Dashboard';
 import InvoiceList from './components/InvoiceList';
@@ -50,12 +50,85 @@ function charger() {
 }
 
 const ONGLETS = [
-  ['dashboard', 'Tableau de bord'],
-  ['factures', 'Mes dossiers'],
-  ['catalogue', 'Catalogue'],
-  ['jetons', 'Jetons'],
-  ['parametres', 'Paramètres'],
+  ['dashboard', 'Tableau de bord', LayoutDashboard],
+  ['factures', 'Mes dossiers', FolderOpen],
+  ['catalogue', 'Catalogue', BookOpen],
+  ['jetons', 'Jetons', Coins],
+  ['parametres', 'Paramètres', Settings],
 ];
+
+function Logo({ parametres }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2.5 font-semibold">
+      {parametres.logo ? (
+        <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-white p-1 shadow-sm">
+          <img src={parametres.logo} alt="" className="max-h-full max-w-full object-contain" />
+        </span>
+      ) : (
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-(--accent) text-(--accent-ink) shadow-[0_6px_16px_-6px_var(--accent)]">
+          <Triangle size={18} className="fill-current" />
+        </span>
+      )}
+      <span className="line-clamp-2 leading-tight">{parametres.entreprise.nom || 'Mon atelier'}</span>
+    </div>
+  );
+}
+
+// Menu latéral (fixe sur ordinateur, tiroir sur téléphone)
+function MenuLateral({ id, onglet, aller, parametres, portefeuille, nouvelle }) {
+  return (
+    <div className="flex h-full flex-col gap-6 p-5">
+      <Logo parametres={parametres} />
+
+      <button onClick={nouvelle} className="btn btn-primary w-full justify-center py-2.5">
+        <Plus size={16} /> Nouvelle facture
+      </button>
+
+      <nav className="flex flex-col gap-1">
+        <p className="mb-1 px-3 text-[11px] font-medium tracking-wide text-stone-400">Menu</p>
+        {ONGLETS.map(([k, label, Icon]) => (
+          <button
+            key={k}
+            onClick={() => aller(k)}
+            className={`relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition ${
+              onglet === k ? 'text-(--accent-ink)' : 'text-stone-600 hover:bg-white/70 hover:text-stone-900'
+            }`}
+          >
+            {onglet === k && (
+              <motion.span
+                layoutId={`menu-actif-${id}`}
+                className="absolute inset-0 rounded-xl bg-(--accent) shadow-[0_8px_20px_-8px_var(--accent)]"
+                transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+              />
+            )}
+            <Icon size={18} className="relative" />
+            <span className="relative">{label}</span>
+          </button>
+        ))}
+      </nav>
+
+      <div className="mt-auto space-y-3">
+        <button
+          onClick={() => aller('jetons')}
+          className="w-full rounded-2xl border border-white bg-white/70 p-4 text-left shadow-[0_8px_24px_-16px_rgba(30,50,70,0.3)] transition hover:bg-white"
+        >
+          <p className="mb-2 flex items-center gap-2 text-xs font-medium text-stone-500">
+            <Coins size={14} className="text-(--accent-text)" /> Mes jetons
+          </p>
+          <div className="flex justify-between text-sm">
+            <span className="text-stone-600">Factures simples</span>
+            <b>{portefeuille.soldes.simple || 0}</b>
+          </div>
+          <div className="flex justify-between text-sm">
+            <span className="text-stone-600">Dossiers complets</span>
+            <b>{portefeuille.soldes.complet || 0}</b>
+          </div>
+          <p className="mt-2 text-xs font-medium text-(--accent-text)">Acheter des jetons →</p>
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export default function App() {
   const [factures, setFactures] = useState(charger);
@@ -63,6 +136,7 @@ export default function App() {
   const [q, setQ] = useState('');
   const [parametres, setParametres] = useState(chargerParametres);
   const [portefeuille, setPortefeuille] = useState(chargerJetons);
+  const [menuOuvert, setMenuOuvert] = useState(false);
 
   useEffect(() => {
     try {
@@ -96,6 +170,10 @@ export default function App() {
   }, [factures]);
 
   const onglet = vue.type === 'form' || vue.type === 'apercu' ? 'factures' : vue.type;
+  const aller = (k) => {
+    setVue({ type: k });
+    setMenuOuvert(false);
+  };
   const nouvelle = () => setVue({ type: 'form', numero: prochainNumero(factures) });
   const save = (f) => {
     const existe = factures.some((x) => x.id === f.id);
@@ -111,68 +189,64 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <Scene />
       <div className="flex min-h-screen">
-        <div className="glass-panel flex min-h-screen w-full flex-col rounded-none border-0 p-4 sm:p-6 lg:px-10 lg:py-7">
-          {/* Barre du haut */}
-          <header className="no-print mb-8 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 font-semibold">
-              {parametres.logo ? (
-                <span className="grid h-9 w-9 place-items-center overflow-hidden rounded-xl bg-white p-1">
-                  <img src={parametres.logo} alt="" className="max-h-full max-w-full object-contain" />
-                </span>
-              ) : (
-                <Triangle size={18} className="fill-(--accent) text-(--accent)" />
-              )}
-              <span className="max-w-[14rem] truncate">{parametres.entreprise.nom || 'Mon atelier'}</span>
-            </div>
-            <nav className="pill-nav order-3 w-full overflow-x-auto sm:order-none sm:w-auto">
-              {ONGLETS.map(([k, label]) => (
-                <button
-                  key={k}
-                  onClick={() => setVue({ type: k })}
-                  className={`relative rounded-full px-4 py-1.5 text-sm whitespace-nowrap transition ${
-                    onglet === k ? 'text-(--accent-ink)' : 'text-stone-600 hover:text-stone-900'
-                  }`}
-                >
-                  {onglet === k && (
-                    <motion.span
-                      layoutId="onglet"
-                      className="absolute inset-0 rounded-full border border-stone-200 bg-(--accent) shadow-[0_0_18px_var(--accent)]"
-                    />
-                  )}
-                  <span className="relative">{label}</span>
-                </button>
-              ))}
-            </nav>
-            <div className="flex items-center gap-2">
-              <label className="flex items-center gap-2 rounded-full border border-white bg-white/70 px-3 py-1.5 text-sm">
-                <Search size={14} className="text-stone-500" />
-                <input
-                  value={q}
-                  onChange={(e) => {
-                    setQ(e.target.value);
-                    if (vue.type !== 'factures') setVue({ type: 'factures' });
-                  }}
-                  placeholder="Rechercher…"
-                  className="w-24 bg-transparent text-stone-900 placeholder-stone-400 outline-none sm:w-32"
-                />
-              </label>
-              <button
-                title="Jetons disponibles"
-                onClick={() => setVue({ type: 'jetons' })}
-                className="flex items-center gap-1.5 rounded-full border border-white bg-white/70 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-white"
+        {/* Menu à gauche (ordinateur) */}
+        <aside className="no-print sticky top-0 hidden h-screen w-64 shrink-0 border-r border-white bg-white/55 backdrop-blur-2xl lg:block">
+          <MenuLateral id="fixe" onglet={onglet} aller={aller} parametres={parametres} portefeuille={portefeuille} nouvelle={nouvelle} />
+        </aside>
+
+        {/* Menu en tiroir (téléphone / tablette) */}
+        <AnimatePresence>
+          {menuOuvert && (
+            <>
+              <motion.div
+                className="no-print fixed inset-0 z-40 bg-stone-900/25 backdrop-blur-sm lg:hidden"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setMenuOuvert(false)}
+              />
+              <motion.aside
+                className="no-print fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] border-r border-white bg-white/90 backdrop-blur-2xl lg:hidden"
+                initial={{ x: '-100%' }}
+                animate={{ x: 0 }}
+                exit={{ x: '-100%' }}
+                transition={{ type: 'spring', stiffness: 320, damping: 34 }}
               >
-                <Coins size={14} className="text-(--accent-text)" />
-                <span title="Factures simples">{portefeuille.soldes.simple || 0}</span>
-                <span className="text-stone-300">|</span>
-                <span title="Dossiers complets">{portefeuille.soldes.complet || 0}</span>
+                <button onClick={() => setMenuOuvert(false)} className="absolute top-5 right-4 rounded-full p-1.5 text-stone-500 hover:bg-stone-900/5" title="Fermer le menu">
+                  <X size={18} />
+                </button>
+                <MenuLateral id="tiroir" onglet={onglet} aller={aller} parametres={parametres} portefeuille={portefeuille} nouvelle={() => { setMenuOuvert(false); nouvelle(); }} />
+              </motion.aside>
+            </>
+          )}
+        </AnimatePresence>
+
+        <div className="glass-panel flex min-h-screen min-w-0 flex-1 flex-col rounded-none border-0 p-4 sm:p-6 lg:px-10 lg:py-7">
+          {/* Barre du haut : recherche et compte */}
+          <header className="no-print mb-8 flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3 lg:hidden">
+              <button onClick={() => setMenuOuvert(true)} className="rounded-xl border border-white bg-white/70 p-2.5" title="Ouvrir le menu">
+                <MenuIcon size={18} />
               </button>
-              <button title="Notifications" className="rounded-full border border-white bg-white/70 p-2">
-                <Bell size={14} />
+              <Logo parametres={parametres} />
+            </div>
+            <label className="hidden flex-1 items-center gap-2 rounded-full border border-white bg-white/70 px-4 py-2 text-sm sm:flex lg:max-w-md">
+              <Search size={15} className="text-stone-500" />
+              <input
+                value={q}
+                onChange={(e) => {
+                  setQ(e.target.value);
+                  if (vue.type !== 'factures') setVue({ type: 'factures' });
+                }}
+                placeholder="Rechercher un dossier, un client, une immatriculation…"
+                className="w-full bg-transparent text-stone-900 placeholder-stone-400 outline-none"
+              />
+            </label>
+            <div className="flex shrink-0 items-center gap-2">
+              <button title="Notifications" className="rounded-full border border-white bg-white/70 p-2.5">
+                <Bell size={15} />
               </button>
-              <button title="Paramètres" onClick={() => setVue({ type: 'parametres' })} className="rounded-full border border-white bg-white/70 p-2">
-                <Settings size={14} />
-              </button>
-              <div className="grid h-8 w-8 place-items-center rounded-full bg-(--accent-2) text-xs font-bold text-(--accent-2-ink)">
+              <div className="grid h-9 w-9 place-items-center rounded-full bg-(--accent-2) text-xs font-bold text-(--accent-2-ink)">
                 {(parametres.entreprise.nom.trim().slice(0, 2) || 'VA').toUpperCase()}
               </div>
             </div>
