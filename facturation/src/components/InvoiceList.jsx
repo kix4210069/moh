@@ -27,8 +27,8 @@ export default function InvoiceList({ factures, q, setQ, onNew, onView, onEdit, 
     <section>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Factures</h1>
-          <p className="text-sm text-stone-500">{liste.length} sur {factures.length} affichées</p>
+          <h1 className="text-3xl font-semibold tracking-tight">Mes dossiers</h1>
+          <p className="text-sm text-stone-500">{liste.length} sur {factures.length} dossiers affichés</p>
         </div>
         <button onClick={onNew} className="btn btn-primary">
           <Plus size={16} /> Nouvelle facture
@@ -116,7 +116,7 @@ export default function InvoiceList({ factures, q, setQ, onNew, onView, onEdit, 
               ))}
               {!liste.length && (
                 <tr>
-                  <td colSpan={8} className="p-8 text-center text-stone-500">Aucune facture trouvée.</td>
+                  <td colSpan={8} className="p-8 text-center text-stone-500">Aucun dossier trouvé.</td>
                 </tr>
               )}
             </tbody>

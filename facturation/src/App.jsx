@@ -51,7 +51,7 @@ function charger() {
 
 const ONGLETS = [
   ['dashboard', 'Tableau de bord'],
-  ['factures', 'Factures'],
+  ['factures', 'Mes dossiers'],
   ['catalogue', 'Catalogue'],
   ['jetons', 'Jetons'],
   ['parametres', 'Paramètres'],

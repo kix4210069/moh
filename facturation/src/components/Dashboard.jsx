@@ -68,7 +68,7 @@ export default function Dashboard({ factures, onNew, onList }) {
             <FilePlus2 size={16} /> Nouvelle facture
           </button>
           <button onClick={onList} className="btn btn-ghost">
-            <FileText size={16} /> Voir les factures
+            <FileText size={16} /> Voir mes dossiers
           </button>
         </div>
         <div className="mt-5 inline-flex flex-wrap items-center gap-4 rounded-full border border-white bg-white/70 px-4 py-2 text-xs text-stone-700">
