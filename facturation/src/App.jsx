@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
-import { Search, Bell, Triangle, Settings, Coins, LayoutDashboard, FolderOpen, BookOpen, Menu as MenuIcon, X, Plus } from 'lucide-react';
+import { Search, Bell, Triangle, Settings, Coins, LayoutDashboard, FolderOpen, BookOpen, Menu as MenuIcon, X, Plus, Loader2 } from 'lucide-react';
 import Scene from './components/Scene';
 import Dashboard from './components/Dashboard';
 import InvoiceList from './components/InvoiceList';
 import InvoiceForm from './components/InvoiceForm';
 import InvoicePreview from './components/InvoicePreview';
 import CessionCreance from './components/CessionCreance';
+import Bienvenue from './components/Bienvenue';
+import { ouvrirEspace, chargerEspace, creerSynchro } from './espace';
 import Parametres from './components/Parametres';
 import Jetons from './components/Jetons';
 import { THEME_DEFAUT, appliquerTheme } from './theme';
@@ -16,6 +18,7 @@ import { eur, prochainNumero } from './utils';
 const KEY = 'factures-bris-de-glace';
 const KEY_PARAMS = 'parametres-atelier';
 const KEY_JETONS = 'jetons-atelier';
+const ENTREPRISE_VIDE = { nom: '', adresse: '', siret: '', tva: '', tel: '', email: '', ville: '' };
 
 function chargerJetons() {
   try {
@@ -24,8 +27,9 @@ function chargerJetons() {
   } catch {
     /* stockage indisponible */
   }
-  return { soldes: { simple: 0, complet: 0 }, historique: [] };
+  return JETONS_VIDES();
 }
+const JETONS_VIDES = () => ({ soldes: { simple: 0, complet: 0 }, historique: [] });
 
 function chargerParametres() {
   const defaut = { entreprise: ENTREPRISE, logo: null, palette: [], theme: THEME_DEFAUT };
@@ -138,14 +142,59 @@ export default function App() {
   const [parametres, setParametres] = useState(chargerParametres);
   const [portefeuille, setPortefeuille] = useState(chargerJetons);
   const [menuOuvert, setMenuOuvert] = useState(false);
+  // 'demarrage' → 'en-ligne' (espace privé du compte) | 'nouveau' (1er passage) | 'local' (ce navigateur) | 'erreur'
+  const [mode, setMode] = useState(window.claude?.use ? 'demarrage' : 'local');
+  const [erreurSync, setErreurSync] = useState(null);
+  const synchro = useRef(null);
+
+  const demarrer = async () => {
+    setMode('demarrage');
+    try {
+      const e = await ouvrirEspace();
+      if (!e) return setMode('local');
+      const d = await chargerEspace(e);
+      synchro.current = creerSynchro(e, setErreurSync);
+      if (!d.parametres) return setMode('nouveau');
+      const p = { entreprise: {}, logo: null, palette: [], theme: THEME_DEFAUT, ...d.parametres };
+      const j = d.jetons?.soldes ? d.jetons : JETONS_VIDES();
+      synchro.current.amorcer(p, j, d.dossiers);
+      setParametres({ ...p, entreprise: { ...ENTREPRISE_VIDE, ...p.entreprise }, theme: { ...THEME_DEFAUT, ...p.theme } });
+      setPortefeuille(j);
+      setFactures(d.dossiers);
+      setMode('en-ligne');
+    } catch {
+      setMode('erreur');
+    }
+  };
+  useEffect(() => { if (mode === 'demarrage') demarrer(); }, []); // eslint-disable-line
+
+  const creerEspace = ({ nom, logo, palette, theme }) => {
+    setParametres({ entreprise: { ...ENTREPRISE_VIDE, nom }, logo, palette, theme });
+    setPortefeuille(JETONS_VIDES());
+    setFactures([]);
+    setVue({ type: 'dashboard' });
+    setMode('en-ligne');
+  };
+
+  // Enregistrement dans l'espace en ligne, regroupé une demi-seconde après la dernière modification.
+  useEffect(() => {
+    if (mode !== 'en-ligne') return;
+    const t = setTimeout(() => {
+      synchro.current.parametres(parametres);
+      synchro.current.jetons(portefeuille);
+      synchro.current.dossiers(factures);
+    }, 500);
+    return () => clearTimeout(t);
+  }, [mode, parametres, portefeuille, factures]);
 
   useEffect(() => {
+    if (mode !== 'local') return;
     try {
       localStorage.setItem(KEY_JETONS, JSON.stringify(portefeuille));
     } catch {
       /* stockage indisponible */
     }
-  }, [portefeuille]);
+  }, [portefeuille, mode]);
 
   const mouvement = (formule, qte, extra) =>
     setPortefeuille((p) => ({
@@ -154,21 +203,23 @@ export default function App() {
     }));
 
   useEffect(() => {
-    appliquerTheme(parametres.theme);
+    if (mode !== 'nouveau') appliquerTheme(parametres.theme);
+    if (mode !== 'local') return;
     try {
       localStorage.setItem(KEY_PARAMS, JSON.stringify(parametres));
     } catch {
       /* stockage plein ou indisponible */
     }
-  }, [parametres]);
+  }, [parametres, mode]);
 
   useEffect(() => {
+    if (mode !== 'local') return;
     try {
       localStorage.setItem(KEY, JSON.stringify(factures));
     } catch {
       /* stockage indisponible */
     }
-  }, [factures]);
+  }, [factures, mode]);
 
   const onglet = ['form', 'apercu', 'cession'].includes(vue.type) ? 'factures' : vue.type;
   const signerCession = (cession) => {
@@ -191,9 +242,41 @@ export default function App() {
     setVue({ type: 'factures' });
   };
 
+  if (mode !== 'en-ligne' && mode !== 'local') {
+    return (
+      <MotionConfig reducedMotion="user">
+        <Scene />
+        {mode === 'nouveau' ? (
+          <Bienvenue onCreer={creerEspace} />
+        ) : (
+          <div className="grid min-h-screen place-items-center p-4">
+            <div className="glass-panel max-w-md rounded-3xl p-8 text-center">
+              {mode === 'demarrage' ? (
+                <p className="flex items-center justify-center gap-2 text-stone-600"><Loader2 size={18} className="animate-spin" /> Ouverture de votre espace…</p>
+              ) : (
+                <>
+                  <p className="mb-4 text-stone-700">Impossible d'ouvrir votre espace pour le moment.</p>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <button onClick={demarrer} className="btn btn-primary">Réessayer</button>
+                    <button onClick={() => setMode('local')} className="btn btn-ghost">Continuer sur cet appareil</button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+      </MotionConfig>
+    );
+  }
+
   return (
     <MotionConfig reducedMotion="user">
       <Scene />
+      {erreurSync && (
+        <p className="no-print fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-full bg-rose-600 px-4 py-2 text-sm text-white shadow-lg">
+          Enregistrement en ligne impossible pour le moment : vos dernières modifications ne sont pas sauvegardées.
+        </p>
+      )}
       <div className="flex min-h-screen">
         {/* Menu à gauche (ordinateur) */}
         <aside className="no-print sticky top-0 hidden h-screen w-64 shrink-0 border-r border-white bg-white/55 backdrop-blur-2xl lg:block">
