@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Plus, Trash2, Save, X, Coins, Check, FileText, ShieldCheck } from 'lucide-react';
-import { CATALOGUE, isoLocal, FORMULES_JETON } from '../data';
+import { CATALOGUE, isoLocal, FORMULES_JETON, VITRAGES } from '../data';
 import { eur, totaux } from '../utils';
 import DocumentScanner from './DocumentScanner';
 
@@ -9,9 +9,10 @@ const vide = (id) => ({
   date: isoLocal(new Date()),
   statut: 'brouillon',
   formule: 'complet',
-  client: { nom: '', adresse: '', tel: '' },
+  client: { nom: '', adresse: '', tel: '', email: '' },
   vehicule: { immat: '', marque: '', modele: '', vin: '', dateMec: '', km: '' },
-  assurance: { compagnie: '', police: '', sinistre: '', franchise: 0, fin: '' },
+  assurance: { compagnie: '', police: '', sinistre: '', franchise: 0, fin: '', adresse: '', email: '' },
+  sinistre: { date: '', lieu: '', vitrage: 'Pare-brise' },
   controle: { date: '', echeance: '', resultat: '' },
   lignes: [{ label: CATALOGUE[0].label, qte: 1, prix: CATALOGUE[0].prix }],
 });
@@ -29,7 +30,9 @@ export default function InvoiceForm({ initial, numero, soldes = {}, onSave, onCa
     if (!initial) return base;
     return {
       ...initial,
+      client: { ...base.client, ...initial.client },
       vehicule: { ...base.vehicule, ...initial.vehicule },
+      sinistre: { ...base.sinistre, ...initial.sinistre },
       assurance: { ...base.assurance, ...initial.assurance },
       controle: { ...base.controle, ...initial.controle },
     };
@@ -137,6 +140,7 @@ export default function InvoiceForm({ initial, numero, soldes = {}, onSave, onCa
           <Field label="Nom" required value={f.client.nom} onChange={set('client', 'nom')} />
           <Field label="Adresse" value={f.client.adresse} onChange={set('client', 'adresse')} />
           <Field label="Téléphone" value={f.client.tel} onChange={set('client', 'tel')} />
+          <Field label="Email" type="email" value={f.client.email} onChange={set('client', 'email')} />
           <Field label="Date" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />
         </section>
 
@@ -160,6 +164,8 @@ export default function InvoiceForm({ initial, numero, soldes = {}, onSave, onCa
         <section className="glass-soft space-y-3 rounded-2xl p-5">
           <h3 className="font-semibold text-(--accent-text)">Assurance</h3>
           <Field label="Compagnie" value={f.assurance.compagnie} onChange={set('assurance', 'compagnie')} />
+          <Field label="Adresse de la compagnie" value={f.assurance.adresse} onChange={set('assurance', 'adresse')} />
+          <Field label="Email gestion sinistres" type="email" value={f.assurance.email} onChange={set('assurance', 'email')} />
           <Field label="N° de police" value={f.assurance.police} onChange={set('assurance', 'police')} />
           <Field label="N° de sinistre" value={f.assurance.sinistre} onChange={set('assurance', 'sinistre')} />
           <Field
@@ -171,6 +177,15 @@ export default function InvoiceForm({ initial, numero, soldes = {}, onSave, onCa
             onChange={set('assurance', 'franchise')}
           />
           <Field label="Assuré jusqu'au" type="date" value={f.assurance.fin} onChange={set('assurance', 'fin')} />
+          <div className="border-t border-stone-200/70 pt-3" />
+          <Field label="Date du sinistre" type="date" value={f.sinistre.date} onChange={set('sinistre', 'date')} />
+          <Field label="Lieu du sinistre" value={f.sinistre.lieu} onChange={set('sinistre', 'lieu')} />
+          <div>
+            <label className="label">Vitrage endommagé</label>
+            <select className="input" value={f.sinistre.vitrage} onChange={set('sinistre', 'vitrage')}>
+              {VITRAGES.map((v) => <option key={v}>{v}</option>)}
+            </select>
+          </div>
         </section>
 
         <section className="glass-soft space-y-3 rounded-2xl p-5">

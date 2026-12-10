@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Search, Eye, Pencil, Trash2, Plus } from 'lucide-react';
-import { STATUTS } from '../data';
+import { Search, Eye, Pencil, Trash2, Plus, FileSignature } from 'lucide-react';
+import { STATUTS, AUTORISE } from '../data';
 import { eur, totaux } from '../utils';
 
-export default function InvoiceList({ factures, q, setQ, onNew, onView, onEdit, onDelete, onStatut }) {
+export default function InvoiceList({ factures, q, setQ, onNew, onView, onEdit, onDelete, onStatut, onCession }) {
   const [filtre, setFiltre] = useState('tous');
   const [aSupprimer, setASupprimer] = useState(null);
 
@@ -100,6 +100,17 @@ export default function InvoiceList({ factures, q, setQ, onNew, onView, onEdit, 
                   </td>
                   <td className="p-3">
                     <div className="flex items-center justify-end gap-3 text-stone-600">
+                      {AUTORISE.includes(f.statut) ? (
+                        <button
+                          title={f.cession ? 'Cession de créance signée' : 'Cession de créance à faire signer'}
+                          onClick={() => onCession(f)}
+                          className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${f.cession ? 'bg-emerald-100 text-emerald-800' : 'bg-(--accent) text-(--accent-ink)'}`}
+                        >
+                          <FileSignature size={13} /> {f.cession ? 'Cession signée' : 'Cession'}
+                        </button>
+                      ) : (
+                        <span title="La cession de créance sera disponible une fois les travaux autorisés" className="cursor-not-allowed opacity-30"><FileSignature size={16} /></span>
+                      )}
                       <button title="Aperçu" onClick={() => onView(f)} className="hover:text-stone-900"><Eye size={16} /></button>
                       <button title="Modifier" onClick={() => onEdit(f)} className="hover:text-stone-900"><Pencil size={16} /></button>
                       <button

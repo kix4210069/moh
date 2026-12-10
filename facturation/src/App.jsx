@@ -6,6 +6,7 @@ import Dashboard from './components/Dashboard';
 import InvoiceList from './components/InvoiceList';
 import InvoiceForm from './components/InvoiceForm';
 import InvoicePreview from './components/InvoicePreview';
+import CessionCreance from './components/CessionCreance';
 import Parametres from './components/Parametres';
 import Jetons from './components/Jetons';
 import { THEME_DEFAUT, appliquerTheme } from './theme';
@@ -169,7 +170,12 @@ export default function App() {
     }
   }, [factures]);
 
-  const onglet = vue.type === 'form' || vue.type === 'apercu' ? 'factures' : vue.type;
+  const onglet = ['form', 'apercu', 'cession'].includes(vue.type) ? 'factures' : vue.type;
+  const signerCession = (cession) => {
+    const maj = { ...vue.facture, cession: cession || undefined };
+    setFactures((all) => all.map((x) => (x.id === maj.id ? maj : x)));
+    setVue({ type: 'cession', facture: maj });
+  };
   const aller = (k) => {
     setVue({ type: k });
     setMenuOuvert(false);
@@ -272,6 +278,7 @@ export default function App() {
                   onNew={nouvelle}
                   onView={(f) => setVue({ type: 'apercu', facture: f })}
                   onEdit={(f) => setVue({ type: 'form', facture: f })}
+                  onCession={(f) => setVue({ type: 'cession', facture: f })}
                   onDelete={(id) => setFactures((all) => all.filter((f) => f.id !== id))}
                   onStatut={(id, statut) => setFactures((all) => all.map((f) => (f.id === id ? { ...f, statut } : f)))}
                 />
@@ -280,6 +287,9 @@ export default function App() {
                 <InvoiceForm initial={vue.facture} numero={vue.numero} soldes={portefeuille.soldes} onJetons={() => setVue({ type: 'jetons' })} onSave={save} onCancel={() => setVue({ type: 'factures' })} />
               )}
               {vue.type === 'apercu' && <InvoicePreview facture={vue.facture} entreprise={parametres.entreprise} logo={parametres.logo} onBack={() => setVue({ type: 'factures' })} />}
+              {vue.type === 'cession' && (
+                <CessionCreance facture={vue.facture} entreprise={parametres.entreprise} logo={parametres.logo} onSigner={signerCession} onBack={() => setVue({ type: 'factures' })} />
+              )}
               {vue.type === 'jetons' && (
                 <Jetons portefeuille={portefeuille} onAcheter={(formule, qte, montant) => mouvement(formule, qte, { type: 'achat', montant })} />
               )}

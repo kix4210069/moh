@@ -15,6 +15,7 @@ export const TVA = 0.2;
 
 export const STATUTS = {
   brouillon: { label: 'Brouillon', cls: 'bg-stone-900/5 text-stone-600' },
+  autorise: { label: 'Travaux autorisés', cls: 'bg-sky-100 text-sky-800' },
   envoyee: { label: 'Envoyée', cls: 'bg-amber-100 text-amber-800' },
   payee: { label: 'Payée', cls: 'bg-emerald-100 text-emerald-800' },
 };
@@ -25,7 +26,14 @@ export const ENTREPRISE = {
   siret: '000 000 000 00000',
   tva: 'FR00000000000',
   tel: '01 00 00 00 00',
+  email: '',
+  ville: '',
 };
+
+// Les travaux sont autorisés à partir de ce statut : la cession de créance devient disponible.
+export const AUTORISE = ['autorise', 'envoyee', 'payee'];
+
+export const VITRAGES = ['Pare-brise', 'Lunette arrière', 'Vitre latérale avant', 'Vitre latérale arrière', 'Toit vitré', 'Custode', 'Rétroviseur'];
 
 export const DEMO = [
   {

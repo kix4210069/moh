@@ -176,7 +176,11 @@ export default function Parametres({ parametres, setParametres }) {
           <h3 className="font-semibold text-(--accent-text)">Coordonnées sur les factures</h3>
           <Champ label="Nom de l'entreprise" value={entreprise.nom} onChange={setE('nom')} />
           <Champ label="Adresse" value={entreprise.adresse} onChange={setE('adresse')} />
-          <Champ label="Téléphone" value={entreprise.tel} onChange={setE('tel')} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Champ label="Téléphone" value={entreprise.tel} onChange={setE('tel')} />
+            <Champ label="Email" type="email" value={entreprise.email || ''} onChange={setE('email')} />
+          </div>
+          <Champ label="Ville (« Fait à … » sur les actes)" value={entreprise.ville || ''} onChange={setE('ville')} />
           <div className="grid gap-3 sm:grid-cols-2">
             <Champ label="SIRET" value={entreprise.siret} onChange={setE('siret')} />
             <Champ label="N° TVA" value={entreprise.tva} onChange={setE('tva')} />

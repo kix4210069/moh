@@ -95,5 +95,6 @@ body {
 @media print {
   body { background: white !important; }
   .no-print, .scene, .tint { display: none !important; }
+  .page-acte { break-after: page; margin: 0 !important; }
   .glass-panel { background: none !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; }
 }
