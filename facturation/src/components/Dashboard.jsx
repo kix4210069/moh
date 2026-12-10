@@ -1,20 +1,26 @@
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { FilePlus2, FileText, PenLine, Send, CheckCircle2, Receipt, Car, Gauge as GaugeIcon, Wallet, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import StatsCard from './StatsCard';
-import { Sparkline, MiniBars, Gauge, Segments, RevenueBars } from './Charts';
+import { Sparkline, MiniBars, Gauge, Segments, RevenueBars, CountUp } from './Charts';
 import { eur, totaux, derniersMois, pct } from '../utils';
 
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 
+// Montant qui défile, avec les centimes estompés
 function Big({ value }) {
-  const [ent, dec] = eur(value).split(',');
   return (
-    <>
-      {ent}
-      <span className="opacity-50">,{dec}</span>
-    </>
+    <CountUp
+      value={value}
+      format={(n) => {
+        const [ent, dec] = eur(n).split(',');
+        return `${ent},${dec}`;
+      }}
+    />
   );
 }
+
+const eurRond = (n) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n);
 
 export default function Dashboard({ factures, onNew, onList }) {
   const now = new Date();
@@ -45,10 +51,17 @@ export default function Dashboard({ factures, onNew, onList }) {
       .filter((f) => {
         const d = new Date(f.date + 'T12:00');
         return d >= new Date(debut.toDateString()) && d <= new Date(fin.toDateString() + ' 23:59');
-      })
-      .reduce((s, f) => s + ttc(f), 0);
-    return { v, t: `Semaine du ${debut.toLocaleDateString('fr-FR')} : ${eur(v)}` };
+      });
+    const total = v.reduce((s, f) => s + ttc(f), 0);
+    const label = `Semaine du ${debut.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`;
+    return { v: total, n: v.length, label, t: `${label} : ${eur(total)}` };
   });
+  const parMoisData = mois.map((m, i) => {
+    const [a, mm] = m.split('-');
+    const label = `${MOIS[Number(mm) - 1]} ${a}`;
+    return { v: ca[i], n: nb[i], label, t: `${label} : ${eur(ca[i])}` };
+  });
+  const [vue, setVue] = useState('semaine');
   const labels = mois.filter((_, i) => i % 2 === 1).map((m) => MOIS[Number(m.slice(5)) - 1]);
 
   const trimestre = Math.floor(now.getMonth() / 3) + 1;
@@ -110,7 +123,14 @@ export default function Dashboard({ factures, onNew, onList }) {
             <p className="text-sm font-medium text-stone-700">Chiffre d'affaires</p>
             <p className="text-xs text-stone-500">12 derniers mois · TTC</p>
           </div>
-          <span className="rounded-full bg-white/70 px-3 py-1 text-xs text-stone-600">Par semaine</span>
+          <div className="relative flex rounded-full bg-stone-900/5 p-1 text-xs">
+            {[['semaine', 'Par semaine'], ['mois', 'Par mois']].map(([k, l]) => (
+              <button key={k} onClick={() => setVue(k)} className={`relative rounded-full px-3 py-1 ${vue === k ? 'text-stone-900' : 'text-stone-500 hover:text-stone-800'}`}>
+                {vue === k && <motion.span layoutId="vue-ca" className="absolute inset-0 rounded-full bg-white shadow" transition={{ type: 'spring', stiffness: 400, damping: 30 }} />}
+                <span className="relative">{l}</span>
+              </button>
+            ))}
+          </div>
         </div>
         <p className="mt-3 flex flex-wrap items-baseline gap-3 text-3xl font-bold tracking-tight text-stone-900">
           <span><Big value={total12} /></span>
@@ -119,30 +139,30 @@ export default function Dashboard({ factures, onNew, onList }) {
           </span>
         </p>
         <div className="mt-4 flex flex-1 flex-col">
-          <RevenueBars data={semaines} labels={labels} />
+          <RevenueBars data={vue === 'semaine' ? semaines : parMoisData} labels={labels} vue={vue} format={eurRond} />
         </div>
       </motion.section>
 
       {/* 4 cartes StatsCard */}
       <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:col-span-5 lg:grid-rows-2">
         <motion.div {...fade(3)} className="h-full">
-          <StatsCard title="Factures du mois" value={nb[11]} change={pct(nb[11], nb[10])} note="vs mois dernier" icon={Receipt} gradient="from-(--accent) to-(--accent-deep)">
+          <StatsCard title="Factures du mois" value={<CountUp value={nb[11]} />} change={pct(nb[11], nb[10])} note="vs mois dernier" icon={Receipt} gradient="from-(--accent) to-(--accent-deep)">
             <Sparkline data={nb} />
           </StatsCard>
         </motion.div>
         <motion.div {...fade(4)} className="h-full">
-          <StatsCard title="Pare-brises posés" value={pb[11]} change={pct(pb[11], pb[10])} note="vs mois dernier" icon={Car} gradient="from-(--accent-2) to-(--accent-deep)">
+          <StatsCard title="Pare-brises posés" value={<CountUp value={pb[11]} />} change={pct(pb[11], pb[10])} note="vs mois dernier" icon={Car} gradient="from-(--accent-2) to-(--accent-deep)">
             <MiniBars data={pb.slice(-8)} />
           </StatsCard>
         </motion.div>
         <motion.div {...fade(5)} className="h-full">
-          <StatsCard title="Taux d'encaissement" value={`${(taux * 100).toFixed(1).replace('.', ',')} %`} icon={GaugeIcon} gradient="from-(--accent) to-(--accent-2)">
+          <StatsCard title="Taux d'encaissement" value={<CountUp value={taux * 100} format={(n) => `${n.toFixed(1).replace('.', ',')} %`} duree={1.6} />} icon={GaugeIcon} gradient="from-(--accent) to-(--accent-2)">
             <Gauge value={taux} />
             <p className="text-center text-[11px] text-stone-500">{eur(paye)} encaissés</p>
           </StatsCard>
         </motion.div>
         <motion.div {...fade(6)} className="h-full">
-          <StatsCard title="Panier moyen" value={eur(panier(11))} change={pct(panier(11), panier(10))} note="vs mois dernier" icon={Wallet} gradient="from-(--accent-2) to-(--accent)">
+          <StatsCard title="Panier moyen" value={<CountUp value={panier(11)} format={eur} />} change={pct(panier(11), panier(10))} note="vs mois dernier" icon={Wallet} gradient="from-(--accent-2) to-(--accent)">
             <Segments value={Math.min(panier(11) / 1000, 1)} />
           </StatsCard>
         </motion.div>

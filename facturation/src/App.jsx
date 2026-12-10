@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import { Search, Bell, Triangle, Settings } from 'lucide-react';
 import Scene from './components/Scene';
 import Dashboard from './components/Dashboard';
@@ -75,7 +75,7 @@ export default function App() {
   };
 
   return (
-    <>
+    <MotionConfig reducedMotion="user">
       <Scene />
       <div className="flex min-h-screen">
         <div className="glass-panel flex min-h-screen w-full flex-col rounded-none border-0 p-4 sm:p-6 lg:px-10 lg:py-7">
@@ -183,6 +183,6 @@ export default function App() {
           </AnimatePresence>
         </div>
       </div>
-    </>
+    </MotionConfig>
   );
 }
