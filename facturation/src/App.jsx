@@ -77,8 +77,8 @@ export default function App() {
   return (
     <>
       <Scene />
-      <div className="mx-auto max-w-7xl p-3 sm:p-6 lg:p-10">
-        <div className="glass-panel p-4 sm:p-7">
+      <div className="mx-auto max-w-[1680px] p-2 sm:p-4 lg:p-6">
+        <div className="glass-panel p-4 sm:p-7 lg:p-9">
           {/* Barre du haut */}
           <header className="no-print mb-8 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2 font-semibold">
