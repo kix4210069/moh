@@ -1,8 +1,7 @@
-import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { FilePlus2, FileText, PenLine, Send, CheckCircle2, Receipt, Car, Gauge as GaugeIcon, Wallet, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import StatsCard from './StatsCard';
-import { Sparkline, MiniBars, Gauge, Segments, RevenueBars, CountUp, LineChart } from './Charts';
+import { Sparkline, MiniBars, Gauge, Segments, CountUp, LineChart } from './Charts';
 import { eur, totaux, derniersMois, pct } from '../utils';
 
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -43,34 +42,12 @@ export default function Dashboard({ factures, onNew, onList }) {
   const panier = (i) => (nb[i] ? ca[i] / nb[i] : 0);
   const compte = (s) => factures.filter((f) => f.statut === s).length;
 
-  // Histogramme hebdomadaire sur 48 semaines
-  const semaines = Array.from({ length: 48 }, (_, i) => {
-    const fin = new Date(now);
-    fin.setDate(fin.getDate() - (47 - i) * 7);
-    const debut = new Date(fin);
-    debut.setDate(debut.getDate() - 6);
-    const v = factures
-      .filter((f) => {
-        const d = new Date(f.date + 'T12:00');
-        return d >= new Date(debut.toDateString()) && d <= new Date(fin.toDateString() + ' 23:59');
-      });
-    const total = v.reduce((s, f) => s + ttc(f), 0);
-    const label = `Semaine du ${debut.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`;
-    return { v: total, n: v.length, label, t: `${label} : ${eur(total)}` };
-  });
-  const parMoisData = mois.map((m, i) => {
-    const [a, mm] = m.split('-');
-    const label = `${MOIS[Number(mm) - 1]} ${a}`;
-    return { v: ca[i], n: nb[i], label, t: `${label} : ${eur(ca[i])}` };
-  });
-  const [vue, setVue] = useState('semaine');
   const encaisse = parMois((x) => (x.statut === 'payee' ? ttc(x) : 0));
   const courbe = mois.map((m, i) => {
     const [a, mm] = m.split('-');
     return { v: ca[i], v2: encaisse[i], n: nb[i], court: MOIS[Number(mm) - 1], label: `${MOIS[Number(mm) - 1]} ${a}` };
   });
   const meilleur = courbe.reduce((b, d) => (d.v > b.v ? d : b), courbe[0]);
-  const labels = mois.filter((_, i) => i % 2 === 1).map((m) => MOIS[Number(m.slice(5)) - 1]);
 
   const trimestre = Math.floor(now.getMonth() / 3) + 1;
   const dateTxt = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -79,7 +56,7 @@ export default function Dashboard({ factures, onNew, onList }) {
   const fade = (i) => ({ initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, transition: { delay: i * 0.06 } });
 
   return (
-    <div className="grid flex-1 gap-5 lg:grid-cols-12 lg:grid-rows-[auto_minmax(30rem,1fr)_auto]">
+    <div className="grid flex-1 gap-5 lg:grid-cols-12 lg:grid-rows-[auto_minmax(0,1fr)]">
       {/* Accueil */}
       <motion.section {...fade(0)} className="lg:col-span-7">
         <p className="text-xs text-stone-500 first-letter:uppercase">
@@ -124,20 +101,16 @@ export default function Dashboard({ factures, onNew, onList }) {
         </div>
       </motion.section>
 
-      {/* Chiffre d'affaires */}
+      {/* Chiffre d'affaires : courbe par mois */}
       <motion.section {...fade(2)} className="glass-card flex flex-col rounded-2xl p-5 lg:col-span-7">
-        <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-sm font-medium text-stone-700">Chiffre d'affaires</p>
-            <p className="text-xs text-stone-500">12 derniers mois · TTC</p>
+            <p className="text-xs text-stone-500">12 derniers mois · TTC · meilleur mois : {meilleur.label}</p>
           </div>
-          <div className="relative flex rounded-full bg-stone-900/5 p-1 text-xs">
-            {[['semaine', 'Par semaine'], ['mois', 'Par mois']].map(([k, l]) => (
-              <button key={k} onClick={() => setVue(k)} className={`relative rounded-full px-3 py-1 ${vue === k ? 'text-stone-900' : 'text-stone-500 hover:text-stone-800'}`}>
-                {vue === k && <motion.span layoutId="vue-ca" className="absolute inset-0 rounded-full bg-white shadow" transition={{ type: 'spring', stiffness: 400, damping: 30 }} />}
-                <span className="relative">{l}</span>
-              </button>
-            ))}
+          <div className="flex items-center gap-4 text-xs text-stone-600">
+            <span className="flex items-center gap-1.5"><span className="h-1 w-5 rounded-full bg-(--accent)" /> Chiffre d'affaires</span>
+            <span className="flex items-center gap-1.5"><span className="h-0 w-5 border-t-2 border-dashed border-(--accent-2)" /> Encaissé</span>
           </div>
         </div>
         <p className="mt-3 flex flex-wrap items-baseline gap-3 text-3xl font-bold tracking-tight text-stone-900">
@@ -146,8 +119,8 @@ export default function Dashboard({ factures, onNew, onList }) {
             {varCa >= 0 ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />} {Math.abs(varCa)}% ce mois-ci
           </span>
         </p>
-        <div className="mt-4 flex flex-1 flex-col">
-          <RevenueBars data={vue === 'semaine' ? semaines : parMoisData} labels={labels} vue={vue} format={eurRond} />
+        <div className="mt-6 flex flex-1 flex-col">
+          <LineChart data={courbe} format={eurRond} formatCourt={kEur} />
         </div>
       </motion.section>
 
@@ -176,20 +149,6 @@ export default function Dashboard({ factures, onNew, onList }) {
         </motion.div>
       </div>
 
-      {/* Courbe du chiffre d'affaires par mois */}
-      <motion.section {...fade(7)} className="glass-card rounded-2xl p-5 lg:col-span-12">
-        <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="text-sm font-medium text-stone-700">Évolution du chiffre d'affaires</p>
-            <p className="text-xs text-stone-500">Par mois · TTC · meilleur mois : {meilleur.label} ({eurRond(meilleur.v)})</p>
-          </div>
-          <div className="flex items-center gap-4 text-xs text-stone-600">
-            <span className="flex items-center gap-1.5"><span className="h-1 w-5 rounded-full bg-(--accent)" /> Chiffre d'affaires</span>
-            <span className="flex items-center gap-1.5"><span className="h-0 w-5 border-t-2 border-dashed border-(--accent-2)" /> Encaissé</span>
-          </div>
-        </div>
-        <LineChart data={courbe} format={eurRond} formatCourt={kEur} />
-      </motion.section>
     </div>
   );
 }

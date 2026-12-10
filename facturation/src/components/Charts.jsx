@@ -248,8 +248,8 @@ export function LineChart({ data, format, formatCourt }) {
   const best = data.reduce((b, d, i) => (d.v > data[b].v ? i : b), 0);
 
   return (
-    <div ref={ref} className="flex flex-col">
-      <div ref={zone} className="relative h-72 lg:h-80" onMouseLeave={() => setSurvol(null)}>
+    <div ref={ref} className="flex flex-1 flex-col">
+      <div ref={zone} className="relative h-72 lg:h-auto lg:min-h-64 lg:flex-1" onMouseLeave={() => setSurvol(null)}>
         {[0, 0.25, 0.5, 0.75, 1].map((g) => (
           <div key={g} className="absolute inset-x-0 border-t border-dashed border-stone-500/15" style={{ top: `${g * 100}%` }}>
             <span className="absolute -top-2 left-0 bg-white/70 pr-1 text-[10px] text-stone-400">{formatCourt(max * (1 - g))}</span>
