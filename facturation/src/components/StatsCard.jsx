@@ -13,7 +13,7 @@ const StatsCard = ({ title, value, change, icon: Icon, gradient, note, children 
           <Icon size={14} className="text-white" />
         </div>
       </div>
-      <div className="my-3 min-h-20 flex-1">{children}</div>
+      <div className="my-3 flex min-h-20 flex-1 flex-col">{children}</div>
       <h2 className="text-xl font-bold tracking-tight text-stone-900 sm:text-2xl">{value}</h2>
       {change !== undefined && (
         <p className={`flex items-center gap-1 text-xs ${positive ? 'text-emerald-700' : 'text-rose-600'}`}>

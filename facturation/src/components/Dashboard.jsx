@@ -58,7 +58,7 @@ export default function Dashboard({ factures, onNew, onList }) {
   const fade = (i) => ({ initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, transition: { delay: i * 0.06 } });
 
   return (
-    <div className="grid gap-5 lg:grid-cols-12">
+    <div className="grid flex-1 gap-5 lg:grid-cols-12 lg:grid-rows-[auto_minmax(0,1fr)]">
       {/* Accueil */}
       <motion.section {...fade(0)} className="lg:col-span-7">
         <p className="text-xs text-stone-500 first-letter:uppercase">
@@ -104,7 +104,7 @@ export default function Dashboard({ factures, onNew, onList }) {
       </motion.section>
 
       {/* Chiffre d'affaires */}
-      <motion.section {...fade(2)} className="glass-card rounded-2xl p-5 lg:col-span-7">
+      <motion.section {...fade(2)} className="glass-card flex flex-col rounded-2xl p-5 lg:col-span-7">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <p className="text-sm font-medium text-stone-700">Chiffre d'affaires</p>
@@ -118,30 +118,30 @@ export default function Dashboard({ factures, onNew, onList }) {
             {varCa >= 0 ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />} {Math.abs(varCa)}% ce mois-ci
           </span>
         </p>
-        <div className="mt-4">
+        <div className="mt-4 flex flex-1 flex-col">
           <RevenueBars data={semaines} labels={labels} />
         </div>
       </motion.section>
 
       {/* 4 cartes StatsCard */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:col-span-5">
-        <motion.div {...fade(3)}>
+      <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:col-span-5 lg:grid-rows-2">
+        <motion.div {...fade(3)} className="h-full">
           <StatsCard title="Factures du mois" value={nb[11]} change={pct(nb[11], nb[10])} note="vs mois dernier" icon={Receipt} gradient="from-(--accent) to-(--accent-deep)">
             <Sparkline data={nb} />
           </StatsCard>
         </motion.div>
-        <motion.div {...fade(4)}>
+        <motion.div {...fade(4)} className="h-full">
           <StatsCard title="Pare-brises posés" value={pb[11]} change={pct(pb[11], pb[10])} note="vs mois dernier" icon={Car} gradient="from-(--accent-2) to-(--accent-deep)">
             <MiniBars data={pb.slice(-8)} />
           </StatsCard>
         </motion.div>
-        <motion.div {...fade(5)}>
+        <motion.div {...fade(5)} className="h-full">
           <StatsCard title="Taux d'encaissement" value={`${(taux * 100).toFixed(1).replace('.', ',')} %`} icon={GaugeIcon} gradient="from-(--accent) to-(--accent-2)">
             <Gauge value={taux} />
             <p className="text-center text-[11px] text-stone-500">{eur(paye)} encaissés</p>
           </StatsCard>
         </motion.div>
-        <motion.div {...fade(6)}>
+        <motion.div {...fade(6)} className="h-full">
           <StatsCard title="Panier moyen" value={eur(panier(11))} change={pct(panier(11), panier(10))} note="vs mois dernier" icon={Wallet} gradient="from-(--accent-2) to-(--accent)">
             <Segments value={Math.min(panier(11) / 1000, 1)} />
           </StatsCard>

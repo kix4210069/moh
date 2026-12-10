@@ -77,8 +77,8 @@ export default function App() {
   return (
     <>
       <Scene />
-      <div className="mx-auto max-w-[1680px] p-2 sm:p-4 lg:p-6">
-        <div className="glass-panel p-4 sm:p-7 lg:p-9">
+      <div className="flex min-h-screen">
+        <div className="glass-panel flex min-h-screen w-full flex-col rounded-none border-0 p-4 sm:p-6 lg:px-10 lg:py-7">
           {/* Barre du haut */}
           <header className="no-print mb-8 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2 font-semibold">
@@ -138,6 +138,7 @@ export default function App() {
           <AnimatePresence mode="wait">
             <motion.div
               key={vue.type + (vue.facture?.id || '')}
+              className="flex flex-1 flex-col"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
