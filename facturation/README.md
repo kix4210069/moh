@@ -24,3 +24,7 @@ npm run dev
 ## Personnaliser
 - Coordonnées de l'entreprise, catalogue et prix : `src/data.js`
 - Composant carte statistique : `src/components/StatsCard.jsx`
+
+## Scan IA des documents
+
+Dans un nouveau dossier, le bloc « Scanner les documents » accepte une photo de la **carte grise**, du **mémo d'assurance** et du **contrôle technique**. Claude lit les images, extrait immatriculation, VIN, titulaire, compagnie, n° de police, validité, date/échéance/résultat du CT et kilométrage ; l'utilisateur vérifie puis clique « Appliquer au dossier ». Des alertes signalent des plaques qui ne concordent pas, une assurance expirée ou un CT dépassé. L'analyse fonctionne quand l'app est ouverte dans Claude (capability `sample` avec images).

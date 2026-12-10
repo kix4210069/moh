@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Plus, Trash2, Save, X, Coins, Check, FileText, ShieldCheck } from 'lucide-react';
 import { CATALOGUE, isoLocal, FORMULES_JETON } from '../data';
 import { eur, totaux } from '../utils';
+import DocumentScanner from './DocumentScanner';
 
 const vide = (id) => ({
   id,
@@ -9,8 +10,9 @@ const vide = (id) => ({
   statut: 'brouillon',
   formule: 'complet',
   client: { nom: '', adresse: '', tel: '' },
-  vehicule: { immat: '', marque: '', modele: '' },
-  assurance: { compagnie: '', police: '', sinistre: '', franchise: 0 },
+  vehicule: { immat: '', marque: '', modele: '', vin: '', dateMec: '', km: '' },
+  assurance: { compagnie: '', police: '', sinistre: '', franchise: 0, fin: '' },
+  controle: { date: '', echeance: '', resultat: '' },
   lignes: [{ label: CATALOGUE[0].label, qte: 1, prix: CATALOGUE[0].prix }],
 });
 
@@ -22,7 +24,30 @@ const Field = ({ label, ...props }) => (
 );
 
 export default function InvoiceForm({ initial, numero, soldes = {}, onSave, onCancel, onJetons }) {
-  const [f, setF] = useState(initial ?? vide(numero));
+  const [f, setF] = useState(() => {
+    const base = vide(numero);
+    if (!initial) return base;
+    return {
+      ...initial,
+      vehicule: { ...base.vehicule, ...initial.vehicule },
+      assurance: { ...base.assurance, ...initial.assurance },
+      controle: { ...base.controle, ...initial.controle },
+    };
+  });
+  // Fusionne ce que l'IA a lu : seuls les champs trouvés remplacent la saisie.
+  const appliquerScan = (r) =>
+    setF((p) => {
+      const pris = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v));
+      const cg = r.carteGrise || {}, as = r.assurance || {}, ct = r.controle || {};
+      const immat = (cg.immat || as.immat || ct.immat || '').toUpperCase();
+      return {
+        ...p,
+        client: { ...p.client, ...pris({ nom: cg.titulaire || as.assure, adresse: cg.adresse }) },
+        vehicule: { ...p.vehicule, ...pris({ immat, marque: cg.marque, modele: cg.modele, vin: cg.vin, dateMec: cg.dateMec, km: ct.km }) },
+        assurance: { ...p.assurance, ...pris({ compagnie: as.compagnie, police: as.police, fin: as.fin }) },
+        controle: { ...p.controle, ...pris({ date: ct.date, echeance: ct.echeance, resultat: ct.resultat }) },
+      };
+    });
   const set = (section, key) => (e) =>
     setF({ ...f, [section]: { ...f[section], [key]: e.target.value } });
   const setLigne = (i, key, val) =>
@@ -104,7 +129,9 @@ export default function InvoiceForm({ initial, numero, soldes = {}, onSave, onCa
         )
       )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <DocumentScanner onAppliquer={appliquerScan} />
+
+      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
         <section className="glass-soft space-y-3 rounded-2xl p-5">
           <h3 className="font-semibold text-(--accent-text)">Client</h3>
           <Field label="Nom" required value={f.client.nom} onChange={set('client', 'nom')} />
@@ -126,6 +153,8 @@ export default function InvoiceForm({ initial, numero, soldes = {}, onSave, onCa
           />
           <Field label="Marque" value={f.vehicule.marque} onChange={set('vehicule', 'marque')} />
           <Field label="Modèle" value={f.vehicule.modele} onChange={set('vehicule', 'modele')} />
+          <Field label="N° VIN" value={f.vehicule.vin} onChange={set('vehicule', 'vin')} />
+          <Field label="1ʳᵉ immatriculation" type="date" value={f.vehicule.dateMec} onChange={set('vehicule', 'dateMec')} />
         </section>
 
         <section className="glass-soft space-y-3 rounded-2xl p-5">
@@ -141,6 +170,23 @@ export default function InvoiceForm({ initial, numero, soldes = {}, onSave, onCa
             value={f.assurance.franchise}
             onChange={set('assurance', 'franchise')}
           />
+          <Field label="Assuré jusqu'au" type="date" value={f.assurance.fin} onChange={set('assurance', 'fin')} />
+        </section>
+
+        <section className="glass-soft space-y-3 rounded-2xl p-5">
+          <h3 className="font-semibold text-(--accent-text)">Contrôle technique</h3>
+          <Field label="Date du contrôle" type="date" value={f.controle.date} onChange={set('controle', 'date')} />
+          <Field label="Prochain contrôle" type="date" value={f.controle.echeance} onChange={set('controle', 'echeance')} />
+          <div>
+            <label className="label">Résultat</label>
+            <select className="input" value={f.controle.resultat} onChange={set('controle', 'resultat')}>
+              <option value="">—</option>
+              <option>Favorable</option>
+              <option>Contre-visite</option>
+              <option>Défavorable</option>
+            </select>
+          </div>
+          <Field label="Kilométrage" inputMode="numeric" value={f.vehicule.km} onChange={set('vehicule', 'km')} />
         </section>
       </div>
 
