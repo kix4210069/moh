@@ -1,18 +1,30 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
-import { Search, Bell, Triangle, Settings } from 'lucide-react';
+import { Search, Bell, Triangle, Settings, Coins } from 'lucide-react';
 import Scene from './components/Scene';
 import Dashboard from './components/Dashboard';
 import InvoiceList from './components/InvoiceList';
 import InvoiceForm from './components/InvoiceForm';
 import InvoicePreview from './components/InvoicePreview';
 import Parametres from './components/Parametres';
+import Jetons from './components/Jetons';
 import { THEME_DEFAUT, appliquerTheme } from './theme';
 import { CATALOGUE, ENTREPRISE, genererDemo } from './data';
 import { eur, prochainNumero } from './utils';
 
 const KEY = 'factures-bris-de-glace';
 const KEY_PARAMS = 'parametres-atelier';
+const KEY_JETONS = 'jetons-atelier';
+
+function chargerJetons() {
+  try {
+    const j = JSON.parse(localStorage.getItem(KEY_JETONS) || 'null');
+    if (j && j.soldes) return j;
+  } catch {
+    /* stockage indisponible */
+  }
+  return { soldes: { simple: 0, complet: 0 }, historique: [] };
+}
 
 function chargerParametres() {
   const defaut = { entreprise: ENTREPRISE, logo: null, palette: [], theme: THEME_DEFAUT };
@@ -41,6 +53,7 @@ const ONGLETS = [
   ['dashboard', 'Tableau de bord'],
   ['factures', 'Factures'],
   ['catalogue', 'Catalogue'],
+  ['jetons', 'Jetons'],
   ['parametres', 'Paramètres'],
 ];
 
@@ -49,6 +62,21 @@ export default function App() {
   const [vue, setVue] = useState({ type: 'dashboard' });
   const [q, setQ] = useState('');
   const [parametres, setParametres] = useState(chargerParametres);
+  const [portefeuille, setPortefeuille] = useState(chargerJetons);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(KEY_JETONS, JSON.stringify(portefeuille));
+    } catch {
+      /* stockage indisponible */
+    }
+  }, [portefeuille]);
+
+  const mouvement = (formule, qte, extra) =>
+    setPortefeuille((p) => ({
+      soldes: { ...p.soldes, [formule]: (p.soldes[formule] || 0) + qte },
+      historique: [...p.historique, { date: new Date().toISOString(), formule, qte, ...extra }],
+    }));
 
   useEffect(() => {
     appliquerTheme(parametres.theme);
@@ -70,7 +98,12 @@ export default function App() {
   const onglet = vue.type === 'form' || vue.type === 'apercu' ? 'factures' : vue.type;
   const nouvelle = () => setVue({ type: 'form', numero: prochainNumero(factures) });
   const save = (f) => {
-    setFactures((all) => (all.some((x) => x.id === f.id) ? all.map((x) => (x.id === f.id ? f : x)) : [...all, f]));
+    const existe = factures.some((x) => x.id === f.id);
+    if (!existe) {
+      if (!(portefeuille.soldes[f.formule] > 0)) return;
+      mouvement(f.formule, -1, { type: 'utilisation', facture: f.id });
+    }
+    setFactures((all) => (existe ? all.map((x) => (x.id === f.id ? f : x)) : [...all, f]));
     setVue({ type: 'factures' });
   };
 
@@ -123,6 +156,16 @@ export default function App() {
                   className="w-24 bg-transparent text-stone-900 placeholder-stone-400 outline-none sm:w-32"
                 />
               </label>
+              <button
+                title="Jetons disponibles"
+                onClick={() => setVue({ type: 'jetons' })}
+                className="flex items-center gap-1.5 rounded-full border border-white bg-white/70 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-white"
+              >
+                <Coins size={14} className="text-(--accent-text)" />
+                <span title="Factures simples">{portefeuille.soldes.simple || 0}</span>
+                <span className="text-stone-300">|</span>
+                <span title="Dossiers complets">{portefeuille.soldes.complet || 0}</span>
+              </button>
               <button title="Notifications" className="rounded-full border border-white bg-white/70 p-2">
                 <Bell size={14} />
               </button>
@@ -160,9 +203,12 @@ export default function App() {
                 />
               )}
               {vue.type === 'form' && (
-                <InvoiceForm initial={vue.facture} numero={vue.numero} onSave={save} onCancel={() => setVue({ type: 'factures' })} />
+                <InvoiceForm initial={vue.facture} numero={vue.numero} soldes={portefeuille.soldes} onJetons={() => setVue({ type: 'jetons' })} onSave={save} onCancel={() => setVue({ type: 'factures' })} />
               )}
               {vue.type === 'apercu' && <InvoicePreview facture={vue.facture} entreprise={parametres.entreprise} logo={parametres.logo} onBack={() => setVue({ type: 'factures' })} />}
+              {vue.type === 'jetons' && (
+                <Jetons portefeuille={portefeuille} onAcheter={(formule, qte, montant) => mouvement(formule, qte, { type: 'achat', montant })} />
+              )}
               {vue.type === 'parametres' && <Parametres parametres={parametres} setParametres={setParametres} />}
               {vue.type === 'catalogue' && (
                 <section>

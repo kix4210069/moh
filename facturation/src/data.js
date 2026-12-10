@@ -113,3 +113,32 @@ export function genererDemo(n = 64) {
     };
   });
 }
+
+// ---------- Jetons ----------
+// Un jeton est consommé à la création d'une facture, selon la formule choisie.
+export const FORMULES_JETON = {
+  simple: {
+    label: 'Facture simple',
+    court: 'Simple',
+    prix: 8,
+    desc: "Vous éditez la facture et faites vous-même la déclaration à l'assurance.",
+  },
+  complet: {
+    label: 'Dossier complet bris de glace',
+    court: 'Dossier complet',
+    prix: 25,
+    desc: "Nous gérons la déclaration à l'assurance, les pièces du dossier et le suivi du règlement.",
+  },
+};
+
+// Lots de jetons : plus le lot est gros, plus le jeton revient moins cher (remises modifiables)
+export const PACKS = [
+  { qte: 1, remise: 0 },
+  { qte: 10, remise: 0.05 },
+  { qte: 25, remise: 0.1, populaire: true },
+  { qte: 50, remise: 0.15 },
+  { qte: 100, remise: 0.2 },
+];
+
+export const prixPack = (formule, pack) =>
+  Math.round(FORMULES_JETON[formule].prix * pack.qte * (1 - pack.remise) * 100) / 100;

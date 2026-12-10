@@ -71,7 +71,14 @@ export default function InvoiceList({ factures, q, setQ, onNew, onView, onEdit, 
             <tbody>
               {liste.map((f) => (
                 <tr key={f.id} className="border-t border-stone-200/70 hover:bg-white/60">
-                  <td className="p-3 font-medium whitespace-nowrap">{f.id}</td>
+                  <td className="p-3 font-medium whitespace-nowrap">
+                    {f.id}
+                    {f.formule && (
+                      <span className={`ml-2 rounded-full px-2 py-0.5 text-[10px] font-semibold ${f.formule === 'complet' ? 'bg-(--accent) text-(--accent-ink)' : 'bg-stone-900/5 text-stone-600'}`}>
+                        {f.formule === 'complet' ? 'Dossier' : 'Simple'}
+                      </span>
+                    )}
+                  </td>
                   <td className="p-3 whitespace-nowrap text-stone-600">{new Date(f.date + 'T12:00').toLocaleDateString('fr-FR')}</td>
                   <td className="p-3">{f.client.nom}</td>
                   <td className="p-3 whitespace-nowrap">

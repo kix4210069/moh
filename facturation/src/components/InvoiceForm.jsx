@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { Plus, Trash2, Save, X } from 'lucide-react';
-import { CATALOGUE, isoLocal } from '../data';
+import { Plus, Trash2, Save, X, Coins, Check, FileText, ShieldCheck } from 'lucide-react';
+import { CATALOGUE, isoLocal, FORMULES_JETON } from '../data';
 import { eur, totaux } from '../utils';
 
 const vide = (id) => ({
   id,
   date: isoLocal(new Date()),
   statut: 'brouillon',
+  formule: 'complet',
   client: { nom: '', adresse: '', tel: '' },
   vehicule: { immat: '', marque: '', modele: '' },
   assurance: { compagnie: '', police: '', sinistre: '', franchise: 0 },
@@ -20,16 +21,19 @@ const Field = ({ label, ...props }) => (
   </div>
 );
 
-export default function InvoiceForm({ initial, numero, onSave, onCancel }) {
+export default function InvoiceForm({ initial, numero, soldes = {}, onSave, onCancel, onJetons }) {
   const [f, setF] = useState(initial ?? vide(numero));
   const set = (section, key) => (e) =>
     setF({ ...f, [section]: { ...f[section], [key]: e.target.value } });
   const setLigne = (i, key, val) =>
     setF({ ...f, lignes: f.lignes.map((l, j) => (j === i ? { ...l, [key]: val } : l)) });
   const t = totaux(f);
+  const nouvelle = !initial;
+  const manque = nouvelle && !(soldes[f.formule] > 0);
 
   const submit = (e) => {
     e.preventDefault();
+    if (manque) return;
     onSave({
       ...f,
       assurance: { ...f.assurance, franchise: Number(f.assurance.franchise) || 0 },
@@ -47,11 +51,58 @@ export default function InvoiceForm({ initial, numero, onSave, onCancel }) {
           <button type="button" onClick={onCancel} className="btn btn-ghost">
             <X size={16} /> Annuler
           </button>
-          <button className="btn btn-primary">
-            <Save size={16} /> Enregistrer
+          <button className="btn btn-primary disabled:cursor-not-allowed disabled:opacity-40" disabled={manque}>
+            <Save size={16} /> {nouvelle ? 'Enregistrer · 1 jeton' : 'Enregistrer'}
           </button>
         </div>
       </div>
+
+      {nouvelle ? (
+        <section className="glass-soft rounded-2xl p-5">
+          <h3 className="mb-3 flex items-center gap-2 font-semibold text-(--accent-text)"><Coins size={18} /> Formule (consomme 1 jeton)</h3>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {Object.entries(FORMULES_JETON).map(([k, j]) => {
+              const Icon = k === 'simple' ? FileText : ShieldCheck;
+              const actif = f.formule === k;
+              const solde = soldes[k] || 0;
+              return (
+                <button
+                  type="button"
+                  key={k}
+                  onClick={() => setF({ ...f, formule: k })}
+                  className={`relative flex gap-3 rounded-2xl border-2 bg-white/80 p-4 text-left transition ${
+                    actif ? 'border-(--accent)' : 'border-transparent hover:border-stone-200'
+                  }`}
+                >
+                  <Icon size={20} className="mt-0.5 shrink-0 text-(--accent-text)" />
+                  <span className="flex-1">
+                    <span className="block font-semibold">{j.label} · {eur(j.prix)} HT</span>
+                    <span className="block text-xs text-stone-500">{j.desc}</span>
+                    <span className={`mt-2 inline-block rounded-full px-2 py-0.5 text-xs font-medium ${solde ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'}`}>
+                      {solde} jeton{solde > 1 ? 's' : ''} disponible{solde > 1 ? 's' : ''}
+                    </span>
+                  </span>
+                  {actif && <Check size={18} className="shrink-0 text-(--accent-text)" />}
+                </button>
+              );
+            })}
+          </div>
+          {manque && (
+            <p className="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
+              Plus de jeton « {FORMULES_JETON[f.formule].court} » : achetez-en pour enregistrer cette facture.
+              <button type="button" onClick={onJetons} className="btn btn-primary py-1.5">
+                <Coins size={14} /> Acheter des jetons
+              </button>
+            </p>
+          )}
+        </section>
+      ) : (
+        f.formule && (
+          <p className="text-sm text-stone-500">
+            Formule : <b>{FORMULES_JETON[f.formule].label}</b> · la modification ne consomme pas de jeton.
+          </p>
+        )
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <section className="glass-soft space-y-3 rounded-2xl p-5">
