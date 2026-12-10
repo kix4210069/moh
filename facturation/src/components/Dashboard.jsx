@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { FilePlus2, FileText, PenLine, Send, CheckCircle2, Receipt, Car, Gauge as GaugeIcon, Wallet, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import StatsCard from './StatsCard';
-import { Sparkline, MiniBars, Gauge, Segments, RevenueBars, CountUp } from './Charts';
+import { Sparkline, MiniBars, Gauge, Segments, RevenueBars, CountUp, LineChart } from './Charts';
 import { eur, totaux, derniersMois, pct } from '../utils';
 
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -19,6 +19,8 @@ function Big({ value }) {
     />
   );
 }
+
+const kEur = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace('.', ',')} k€` : `${Math.round(n)} €`);
 
 const eurRond = (n) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n);
 
@@ -62,6 +64,12 @@ export default function Dashboard({ factures, onNew, onList }) {
     return { v: ca[i], n: nb[i], label, t: `${label} : ${eur(ca[i])}` };
   });
   const [vue, setVue] = useState('semaine');
+  const encaisse = parMois((x) => (x.statut === 'payee' ? ttc(x) : 0));
+  const courbe = mois.map((m, i) => {
+    const [a, mm] = m.split('-');
+    return { v: ca[i], v2: encaisse[i], n: nb[i], court: MOIS[Number(mm) - 1], label: `${MOIS[Number(mm) - 1]} ${a}` };
+  });
+  const meilleur = courbe.reduce((b, d) => (d.v > b.v ? d : b), courbe[0]);
   const labels = mois.filter((_, i) => i % 2 === 1).map((m) => MOIS[Number(m.slice(5)) - 1]);
 
   const trimestre = Math.floor(now.getMonth() / 3) + 1;
@@ -71,7 +79,7 @@ export default function Dashboard({ factures, onNew, onList }) {
   const fade = (i) => ({ initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, transition: { delay: i * 0.06 } });
 
   return (
-    <div className="grid flex-1 gap-5 lg:grid-cols-12 lg:grid-rows-[auto_minmax(0,1fr)]">
+    <div className="grid flex-1 gap-5 lg:grid-cols-12 lg:grid-rows-[auto_minmax(30rem,1fr)_auto]">
       {/* Accueil */}
       <motion.section {...fade(0)} className="lg:col-span-7">
         <p className="text-xs text-stone-500 first-letter:uppercase">
@@ -167,6 +175,21 @@ export default function Dashboard({ factures, onNew, onList }) {
           </StatsCard>
         </motion.div>
       </div>
+
+      {/* Courbe du chiffre d'affaires par mois */}
+      <motion.section {...fade(7)} className="glass-card rounded-2xl p-5 lg:col-span-12">
+        <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-sm font-medium text-stone-700">Évolution du chiffre d'affaires</p>
+            <p className="text-xs text-stone-500">Par mois · TTC · meilleur mois : {meilleur.label} ({eurRond(meilleur.v)})</p>
+          </div>
+          <div className="flex items-center gap-4 text-xs text-stone-600">
+            <span className="flex items-center gap-1.5"><span className="h-1 w-5 rounded-full bg-(--accent)" /> Chiffre d'affaires</span>
+            <span className="flex items-center gap-1.5"><span className="h-0 w-5 border-t-2 border-dashed border-(--accent-2)" /> Encaissé</span>
+          </div>
+        </div>
+        <LineChart data={courbe} format={eurRond} formatCourt={kEur} />
+      </motion.section>
     </div>
   );
 }

@@ -207,3 +207,164 @@ export function RevenueBars({ data, labels, vue, format }) {
     </div>
   );
 }
+
+// Courbe lissée (Catmull-Rom → Bézier), sans descendre sous l'axe
+function lisse(pts, bas = 100) {
+  if (pts.length < 2) return '';
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+    const lim = (v) => Math.min(bas, Math.max(0, v));
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, lim(p1[1] + (p2[1] - p0[1]) / 6)];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, lim(p2[1] - (p3[1] - p1[1]) / 6)];
+    d += ` C${c1[0].toFixed(2)},${c1[1].toFixed(2)} ${c2[0].toFixed(2)},${c2[1].toFixed(2)} ${p2[0]},${p2[1].toFixed(2)}`;
+  }
+  return d;
+}
+
+// Graphique en courbe : chiffre d'affaires (et encaissé) par mois
+export function LineChart({ data, format, formatCourt }) {
+  const ref = useRef(null);
+  const visible = useInView(ref, { once: true, amount: 0.3 });
+  const [survol, setSurvol] = useState(null);
+  const id = useId();
+  const max = Math.max(...data.map((d) => Math.max(d.v, d.v2 || 0)), 1) * 1.15;
+  const n = data.length;
+  const x = (i) => (n === 1 ? 50 : 3 + (i / (n - 1)) * 94);
+  const y = (v) => 100 - (v / max) * 100;
+  const pts = data.map((d, i) => [x(i), y(d.v)]);
+  const pts2 = data.map((d, i) => [x(i), y(d.v2 || 0)]);
+  const [taille, setTaille] = useState({ w: 0, h: 0 });
+  const zone = useRef(null);
+  useEffect(() => {
+    const ro = new ResizeObserver(([e]) => setTaille({ w: e.contentRect.width, h: e.contentRect.height }));
+    if (zone.current) ro.observe(zone.current);
+    return () => ro.disconnect();
+  }, []);
+  const { w: W, h: Hh } = taille;
+  const px = (p) => [(p[0] / 100) * W, (p[1] / 100) * Hh];
+  const ligne = lisse(pts.map(px), Hh);
+  const ligne2 = lisse(pts2.map(px), Hh);
+  const best = data.reduce((b, d, i) => (d.v > data[b].v ? i : b), 0);
+
+  return (
+    <div ref={ref} className="flex flex-col">
+      <div ref={zone} className="relative h-72 lg:h-80" onMouseLeave={() => setSurvol(null)}>
+        {[0, 0.25, 0.5, 0.75, 1].map((g) => (
+          <div key={g} className="absolute inset-x-0 border-t border-dashed border-stone-500/15" style={{ top: `${g * 100}%` }}>
+            <span className="absolute -top-2 left-0 bg-white/70 pr-1 text-[10px] text-stone-400">{formatCourt(max * (1 - g))}</span>
+          </div>
+        ))}
+
+        {W > 0 && (
+          <svg width={W} height={Hh} className="absolute inset-0 overflow-visible">
+            <defs>
+              <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0" style={{ stopColor: 'var(--accent)' }} stopOpacity="0.28" />
+                <stop offset="1" style={{ stopColor: 'var(--accent)' }} stopOpacity="0" />
+              </linearGradient>
+              {/* rideau qui découvre les courbes de gauche à droite */}
+              <clipPath id={`${id}-clip`}>
+                <motion.rect
+                  x="-10"
+                  y="-20"
+                  height={Hh + 40}
+                  initial={{ width: 0 }}
+                  animate={visible ? { width: W + 20 } : {}}
+                  transition={{ duration: 1.8, ease: 'easeInOut', delay: 0.2 }}
+                />
+              </clipPath>
+            </defs>
+            <g clipPath={`url(#${id}-clip)`}>
+              <path d={`${ligne} L${px(pts[n - 1])[0]},${Hh} L${px(pts[0])[0]},${Hh} Z`} fill={`url(#${id})`} />
+              <path d={ligne2} fill="none" style={{ stroke: 'var(--accent-2)' }} strokeWidth="2" strokeDasharray="6 5" opacity="0.9" />
+              <path d={ligne} fill="none" style={{ stroke: 'var(--accent)' }} strokeWidth="3" strokeLinecap="round" />
+            </g>
+          </svg>
+        )}
+
+        {/* ligne verticale de survol */}
+        {survol !== null && (
+          <div className="pointer-events-none absolute inset-y-0 w-px bg-stone-400/50" style={{ left: `${x(survol)}%` }} />
+        )}
+
+        {/* points + montants */}
+        {data.map((d, i) => (
+          <div key={i} className="pointer-events-none absolute" style={{ left: `${x(i)}%`, top: `${y(d.v)}%` }}>
+            <motion.span
+              className={`absolute block -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-(--accent) shadow ${
+                survol === i || i === best ? 'h-4 w-4' : 'h-2.5 w-2.5'
+              }`}
+              initial={{ scale: 0 }}
+              animate={visible ? { scale: 1 } : {}}
+              transition={{ type: 'spring', stiffness: 300, damping: 15, delay: 0.2 + (i / n) * 1.8 }}
+            />
+            <motion.span
+              className={`absolute -translate-x-1/2 text-[11px] font-semibold whitespace-nowrap ${
+                i === best ? 'text-(--accent-text)' : 'text-stone-600'
+              } ${survol !== null && survol !== i ? 'opacity-30' : ''} hidden sm:block`}
+              style={{ bottom: 10 }}
+              initial={{ opacity: 0, y: 6 }}
+              animate={visible ? { opacity: 1, y: 0 } : {}}
+              transition={{ delay: 0.4 + (i / n) * 1.8 }}
+            >
+              {i === best && '★ '}
+              {formatCourt(d.v)}
+            </motion.span>
+          </div>
+        ))}
+
+        {/* zones de survol (une par mois) */}
+        <div className="absolute inset-0 flex">
+          {data.map((d, i) => (
+            <div
+              key={i}
+              className="h-full flex-1 cursor-pointer"
+              tabIndex={0}
+              aria-label={`${d.label} : ${format(d.v)}`}
+              onMouseEnter={() => setSurvol(i)}
+              onFocus={() => setSurvol(i)}
+            />
+          ))}
+        </div>
+
+        <AnimatePresence>
+          {survol !== null && (
+            <motion.div
+              key="bulle"
+              initial={{ opacity: 0, scale: 0.92 }}
+              animate={{ opacity: 1, scale: 1, left: `${x(survol)}%`, top: `${y(data[survol].v)}%` }}
+              exit={{ opacity: 0 }}
+              transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+              className={`pointer-events-none absolute z-20 rounded-xl ${y(data[survol].v) > 55 ? '-mt-4 -translate-y-full' : 'mt-4'} bg-stone-900 px-3 py-2 text-xs whitespace-nowrap text-white shadow-xl ${
+                survol < 2 ? '' : survol > n - 3 ? '-translate-x-full' : '-translate-x-1/2'
+              }`}
+            >
+              <p className="font-medium text-white/70">{data[survol].label}</p>
+              <p className="flex items-center gap-2 text-sm font-semibold">
+                <span className="h-2 w-2 rounded-full bg-(--accent)" /> {format(data[survol].v)}
+              </p>
+              <p className="flex items-center gap-2 text-white/80">
+                <span className="h-2 w-2 rounded-full bg-(--accent-2)" /> {format(data[survol].v2 || 0)} encaissés
+              </p>
+              <p className="text-white/50">{data[survol].n} factures</p>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      {/* mois */}
+      <div className="relative mt-3 h-4 text-[11px] text-stone-500">
+        {data.map((d, i) => (
+          <span
+            key={i}
+            className={`absolute -translate-x-1/2 ${survol === i ? 'font-semibold text-stone-900' : ''} ${i % 2 ? 'hidden sm:inline' : ''}`}
+            style={{ left: `${x(i)}%` }}
+          >
+            {d.court}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
