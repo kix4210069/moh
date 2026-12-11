@@ -1,69 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ScanLine, Upload, X, Sparkles, Check, Loader2, Car, ShieldCheck, ClipboardCheck, AlertTriangle, Square } from 'lucide-react';
+import { ScanLine, Upload, X, Sparkles, Check, Loader2, Car, ShieldCheck, ClipboardCheck, AlertTriangle, Square, FileText } from 'lucide-react';
+import { DOCS as DOCS_BASE, consigne } from '../documents';
+import { SERVEUR, api } from '../api';
 
-// Les trois documents que l'IA sait lire, et les champs qu'elle doit en sortir.
-export const DOCS = {
-  carteGrise: {
-    label: 'Carte grise',
-    hint: "Certificat d'immatriculation",
-    icon: Car,
-    champs: {
-      immat: 'Immatriculation (A)',
-      dateMec: '1ʳᵉ immatriculation (B)',
-      titulaire: 'Titulaire (C.1)',
-      adresse: 'Adresse (C.3)',
-      marque: 'Marque (D.1)',
-      modele: 'Modèle (D.3)',
-      vin: 'N° VIN (E)',
-    },
-  },
-  assurance: {
-    label: "Mémo d'assurance",
-    hint: 'Carte verte / attestation',
-    icon: ShieldCheck,
-    champs: {
-      compagnie: 'Compagnie',
-      police: 'N° de police / contrat',
-      assure: 'Assuré',
-      immat: 'Immatriculation',
-      debut: 'Valable du',
-      fin: "Valable jusqu'au",
-    },
-  },
-  controle: {
-    label: 'Contrôle technique',
-    hint: 'Procès-verbal de CT',
-    icon: ClipboardCheck,
-    champs: {
-      date: 'Date du contrôle',
-      echeance: 'Prochain contrôle avant',
-      resultat: 'Résultat',
-      km: 'Kilométrage',
-      immat: 'Immatriculation',
-      centre: 'Centre',
-    },
-  },
-};
-
-const consigne = (types) => `Tu es l'assistant d'un atelier de vitrage automobile en France. Tu lis des photos ou scans de documents administratifs de véhicule pour préremplir un dossier de bris de glace.
-
-Il y a ${types.length} image(s), dans cet ordre :
-${types.map((t, i) => `${i + 1}. ${DOCS[t].label} (${DOCS[t].hint})`).join('\n')}
-
-Pour chaque document, extrais exactement ces champs (chaîne vide "" si absent, illisible ou incertain — n'invente jamais) :
-${types.map((t) => `- "${t}": { ${Object.entries(DOCS[t].champs).map(([k, l]) => `"${k}": ${l}`).join(', ')} }`).join('\n')}
-
-Règles de format :
-- Immatriculation au format AB-123-CD (ou l'ancien format tel quel), en majuscules.
-- Dates au format AAAA-MM-JJ.
-- "km" : nombre entier sans espace ni unité, sous forme de chaîne.
-- "resultat" : "Favorable", "Défavorable", "Contre-visite" ou "".
-- Noms et marques dans leur casse naturelle (ex. "Renault", "Jean Dupont").
-- Si une image ne correspond pas au document attendu, mets "erreur" : "<explication courte>" dans son objet.
-
-Réponds uniquement avec un objet JSON dont les clés sont ${types.map((t) => `"${t}"`).join(', ')}, par exemple :
-{${types.map((t) => `"${t}": {${Object.keys(DOCS[t].champs).slice(0, 2).map((k) => `"${k}": "..."`).join(', ')}, ...}`).join(', ')}}`;
+const ICONES = { carteGrise: Car, assurance: ShieldCheck, controle: ClipboardCheck };
+export const DOCS = Object.fromEntries(Object.entries(DOCS_BASE).map(([k, d]) => [k, { ...d, icon: ICONES[k] }]));
 
 const MESSAGES = {
   not_granted: "L'accès à Claude a été refusé pour cette page.",
@@ -90,6 +32,14 @@ export default function DocumentScanner({ onAppliquer }) {
   useEffect(() => {
     let vivant = true;
     (async () => {
+      // Version serveur : le scan passe par le serveur de l'app (API Claude, clé de l'atelier).
+      if (SERVEUR) {
+        const actif = await api.scanDisponible().catch(() => false);
+        if (!vivant) return;
+        setSample(actif ? 'serveur' : null);
+        setImages(actif);
+        return;
+      }
       const s = window.claude?.use ? await window.claude.use('sample').catch(() => null) : null;
       const lim = s ? await s.limits().catch(() => null) : null;
       if (!vivant) return;
@@ -102,7 +52,7 @@ export default function DocumentScanner({ onAppliquer }) {
   useEffect(() => () => Object.values(fichiers).forEach((f) => URL.revokeObjectURL(f.url)), []); // eslint-disable-line
 
   const choisir = (type, file) => {
-    if (!file || !file.type.startsWith('image/')) return;
+    if (!file || !(file.type.startsWith('image/') || (SERVEUR && file.type === 'application/pdf'))) return;
     setFichiers((p) => {
       if (p[type]) URL.revokeObjectURL(p[type].url);
       return { ...p, [type]: { file, url: URL.createObjectURL(file) } };
@@ -125,10 +75,12 @@ export default function DocumentScanner({ onAppliquer }) {
     setErreur('');
     setApplique(false);
     try {
-      const data = await sample.json(consigne(types), {
-        images: types.map((t) => fichiers[t].file),
-        signal: ctl.current.signal,
-      });
+      const data = SERVEUR
+        ? await api.scanner(types.map((t) => ({ type: t, file: fichiers[t].file })), ctl.current.signal)
+        : await sample.json(consigne(types), {
+            images: types.map((t) => fichiers[t].file),
+            signal: ctl.current.signal,
+          });
       const propre = {};
       for (const t of types) {
         const o = data && typeof data[t] === 'object' && data[t] ? data[t] : {};
@@ -139,7 +91,11 @@ export default function DocumentScanner({ onAppliquer }) {
       setResultat(propre);
       setEtat('resultat');
     } catch (e) {
-      if (e?.code === 'cancelled') return setEtat('idle');
+      if (e?.code === 'cancelled' || e?.name === 'AbortError') return setEtat('idle');
+      if (SERVEUR) {
+        setErreur(e?.message || 'Une erreur est survenue pendant l’analyse. Réessayez.');
+        return setEtat('erreur');
+      }
       if (['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'].includes(e?.code)) setSample(null);
       if (e?.code === 'images_unavailable') setImages(false);
       setErreur(MESSAGES[e?.code] || 'Une erreur est survenue pendant l’analyse. Réessayez.');
@@ -198,7 +154,9 @@ export default function DocumentScanner({ onAppliquer }) {
 
       {indispo && (
         <p className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
-          L'analyse IA fonctionne quand l'application est ouverte dans Claude. Vous pouvez remplir le dossier à la main.
+          {SERVEUR
+            ? "Le scan IA n'est pas encore activé sur ce serveur (clé API Claude manquante). Vous pouvez remplir le dossier à la main."
+            : "L'analyse IA fonctionne quand l'application est ouverte dans Claude. Vous pouvez remplir le dossier à la main."}
         </p>
       )}
 
@@ -278,10 +236,16 @@ function Zone({ type, doc, fichier, onChoisir, onRetirer, analyse }) {
         survol ? 'border-(--accent) bg-(--accent-soft)' : fichier ? 'border-transparent' : 'border-stone-300 hover:border-(--accent)'
       }`}
     >
-      <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" capture="environment" className="sr-only" onChange={(e) => { onChoisir(type, e.target.files[0]); e.target.value = ''; }} />
+      <input type="file" accept={SERVEUR ? 'image/jpeg,image/png,image/webp,image/gif,application/pdf' : 'image/jpeg,image/png,image/webp,image/gif'} className="sr-only" onChange={(e) => { onChoisir(type, e.target.files[0]); e.target.value = ''; }} />
       {fichier ? (
         <>
-          <img src={fichier.url} alt={doc.label} className="absolute inset-0 h-full w-full object-cover" />
+          {fichier.file.type === 'application/pdf' ? (
+            <span className="absolute inset-0 grid place-items-center bg-stone-100 text-xs text-stone-500">
+              <span className="flex flex-col items-center gap-1"><FileText size={28} className="text-(--accent-text)" /> {fichier.file.name.slice(0, 28)}</span>
+            </span>
+          ) : (
+            <img src={fichier.url} alt={doc.label} className="absolute inset-0 h-full w-full object-cover" />
+          )}
           <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-2 text-left text-xs font-semibold text-white">{doc.label}</span>
           {analyse && (
             <motion.span
@@ -307,7 +271,7 @@ function Zone({ type, doc, fichier, onChoisir, onRetirer, analyse }) {
           <Icon size={26} className="mb-1 text-(--accent-text)" />
           <span className="text-sm font-semibold">{doc.label}</span>
           <span className="text-xs text-stone-500">{doc.hint}</span>
-          <span className="mt-2 flex items-center gap-1 text-xs text-stone-400"><Upload size={12} /> Photo ou glisser-déposer</span>
+          <span className="mt-2 flex items-center gap-1 text-xs text-stone-400"><Upload size={12} /> {SERVEUR ? 'Photo, PDF ou glisser-déposer' : 'Photo ou glisser-déposer'}</span>
         </>
       )}
     </label>

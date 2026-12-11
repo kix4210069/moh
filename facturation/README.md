@@ -57,3 +57,7 @@ npm run serveur        # http://localhost:3000 — les liens « mot de passe oub
 ```
 
 En production : un hébergeur Node avec disque persistant (Render, Railway, VPS…), HTTPS obligatoire, variables d'environnement de `.env.exemple`, commande de démarrage `npm run demarrer`. Sauvegarder régulièrement le fichier SQLite.
+
+### Scan IA sur la version serveur
+
+Avec `ANTHROPIC_API_KEY` défini, le serveur lit les documents (photos ou PDF) avec Claude Opus 5.5 (`POST /api/scan`) : la consigne et le format de réponse (JSON imposé par un schéma) sont fixés côté serveur, chaque compte est limité à 30 analyses par heure, les photos sont réduites à 1600 px avant l'envoi. En cas de refus du modèle, l'API relance automatiquement sur un modèle de repli (`fallbacks: "default"`). Sans clé, le bloc de scan indique qu'il n'est pas activé et le dossier se remplit à la main.

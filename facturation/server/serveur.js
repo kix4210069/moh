@@ -12,6 +12,8 @@
 import express from 'express';
 import Database from 'better-sqlite3';
 import nodemailer from 'nodemailer';
+import Anthropic from '@anthropic-ai/sdk';
+import { DOCS, consigne } from '../src/documents.js';
 import { randomBytes, scrypt as scryptCb, timingSafeEqual, createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
@@ -187,7 +189,10 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use('/api', express.json({ limit: '3mb' }));
+// Le scan reçoit des photos ou des PDF : il a droit à des requêtes plus grosses que le reste.
+const jsonPetit = express.json({ limit: '3mb' });
+const jsonScan = express.json({ limit: '30mb' });
+app.use('/api', (req, res, next) => (req.path === '/scan' ? jsonScan : jsonPetit)(req, res, next));
 
 // Protection CSRF : un autre site ne peut pas envoyer cet en-tête sans autorisation CORS (que nous ne donnons pas).
 app.use('/api', (req, res, next) => {
@@ -316,6 +321,83 @@ app.put('/api/dossiers/:id', exigerConnexion, (req, res) => {
 app.delete('/api/dossiers/:id', exigerConnexion, (req, res) => {
   db.prepare('DELETE FROM dossiers WHERE compte = ? AND id = ?').run(req.compte.id, req.params.id);
   res.json({ ok: true });
+});
+
+// ---------- Scan IA des documents (API Claude, clé ANTHROPIC_API_KEY de l'atelier) ----------
+// Le serveur écrit lui-même la consigne : un client ne peut pas se servir de la clé pour autre chose.
+const ia = process.env.ANTHROPIC_API_KEY ? new Anthropic() : null;
+const limiteScan = limiteur(30, 60 * 60000); // 30 analyses par heure et par compte
+const TYPES_FICHIER = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf']);
+
+function schemaScan(types) {
+  const props = {};
+  for (const t of types) {
+    const champs = [...Object.keys(DOCS[t].champs), 'erreur'];
+    props[t] = {
+      type: 'object',
+      properties: Object.fromEntries(champs.map((k) => [k, { type: 'string' }])),
+      required: champs,
+      additionalProperties: false,
+    };
+  }
+  return { type: 'object', properties: props, required: types, additionalProperties: false };
+}
+
+app.get('/api/scan', exigerConnexion, (req, res) => res.json({ actif: !!ia }));
+
+app.post('/api/scan', exigerConnexion, async (req, res) => {
+  if (!ia) return res.status(503).json({ erreur: "Le scan IA n'est pas activé sur ce serveur." });
+  const docs = Array.isArray(req.body?.documents) ? req.body.documents : [];
+  const types = docs.map((d) => d?.type);
+  if (!docs.length || docs.length > 3 || new Set(types).size !== types.length || !types.every((t) => DOCS[t])) {
+    return res.status(400).json({ erreur: 'Documents invalides.' });
+  }
+  for (const d of docs) {
+    if (!TYPES_FICHIER.has(d.media_type) || typeof d.data !== 'string' || !/^[A-Za-z0-9+/=]+$/.test(d.data)) {
+      return res.status(400).json({ erreur: 'Format de fichier non pris en charge (photo JPEG, PNG, WebP ou PDF).' });
+    }
+  }
+  if (limiteScan.bloque(req.compte.id)) return res.status(429).json({ erreur: 'Trop d’analyses en une heure. Réessayez un peu plus tard.' });
+  limiteScan.echec(req.compte.id);
+
+  const contenu = docs.map((d) =>
+    d.media_type === 'application/pdf'
+      ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: d.data } }
+      : { type: 'image', source: { type: 'base64', media_type: d.media_type, data: d.data } }
+  );
+  try {
+    const reponse = await ia.beta.messages.create({
+      model: 'claude-opus-5-5',
+      max_tokens: 16000,
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default', // si le modèle décline, l'API relance sur un modèle de repli
+      output_config: { effort: 'medium', format: { type: 'json_schema', schema: schemaScan(types) } },
+      messages: [{ role: 'user', content: [...contenu, { type: 'text', text: consigne(types) }] }],
+    });
+    if (reponse.stop_reason === 'refusal') return res.status(422).json({ erreur: "Claude n'a pas pu traiter ces documents." });
+    if (reponse.stop_reason === 'max_tokens') return res.status(502).json({ erreur: 'Analyse incomplète. Réessayez avec moins de documents.' });
+    const texte = reponse.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+    const brut = JSON.parse(texte);
+    const resultat = {};
+    for (const t of types) {
+      const o = brut[t] || {};
+      resultat[t] = Object.fromEntries(Object.keys(DOCS[t].champs).map((k) => [k, String(o[k] ?? '').trim()]));
+      if (o.erreur) resultat[t].erreur = String(o.erreur);
+    }
+    res.json({ resultat });
+  } catch (e) {
+    if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) {
+      console.error('Scan IA : clé API refusée.');
+      return res.status(503).json({ erreur: "Le scan IA est mal configuré sur ce serveur (clé API refusée)." });
+    }
+    if (e instanceof Anthropic.RateLimitError) return res.status(429).json({ erreur: 'Le service IA est saturé. Réessayez dans une minute.' });
+    if (e instanceof Anthropic.BadRequestError) {
+      console.error('Scan IA : requête refusée :', e.message);
+      return res.status(400).json({ erreur: 'Un document est illisible ou trop volumineux. Essayez une autre photo.' });
+    }
+    console.error('Scan IA :', e?.message || e);
+    res.status(502).json({ erreur: "L'analyse a échoué. Réessayez." });
+  }
 });
 
 app.use('/api', (req, res) => res.status(404).json({ erreur: 'Inconnu.' }));

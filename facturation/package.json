@@ -12,6 +12,7 @@
     "demarrer": "npm run build:serveur && NODE_ENV=production node server/serveur.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "better-sqlite3": "^13.2.0",
     "express": "^5.3.0",
     "framer-motion": "^15.0.2",
