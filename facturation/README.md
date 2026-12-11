@@ -56,7 +56,7 @@ npm run build:serveur
 npm run serveur        # http://localhost:3000 — les liens « mot de passe oublié » s'affichent dans la console
 ```
 
-En production : un hébergeur Node avec disque persistant (Render, Railway, VPS…), HTTPS obligatoire, variables d'environnement de `.env.exemple`, commande de démarrage `npm run demarrer`. Sauvegarder régulièrement le fichier SQLite.
+En production : voir le guide pas à pas [DEPLOIEMENT.md](DEPLOIEMENT.md) (Render, disque persistant, HTTPS, variables d'environnement).
 
 ### Scan IA sur la version serveur
 

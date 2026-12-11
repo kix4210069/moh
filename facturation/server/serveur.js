@@ -24,7 +24,7 @@ const scrypt = promisify(scryptCb);
 const ici = path.dirname(fileURLToPath(import.meta.url));
 const PROD = process.env.NODE_ENV === 'production';
 const PORT = Number(process.env.PORT) || 3000;
-const URL_APP = process.env.URL_APP || `http://localhost:${PORT}`;
+const URL_APP = process.env.URL_APP || process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`;
 const FICHIER_BASE = process.env.BASE_DONNEES || path.join(ici, '..', 'donnees', 'facturation.sqlite');
 const DUREE_SESSION = 30 * 24 * 3600 * 1000;
 const DUREE_RESET = 3600 * 1000;
@@ -409,6 +409,9 @@ app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
   console.error(err);
   res.status(500).json({ erreur: 'Erreur interne.' });
 });
+
+// Pour l'hébergeur : vérifie que le serveur répond.
+app.get('/sante', (req, res) => res.type('text').send('ok'));
 
 // ---------- Fichiers de l'application ----------
 const dist = path.join(ici, '..', 'dist');
