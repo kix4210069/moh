@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ImagePlus, RotateCcw, Trash2, Wand2, Loader2 } from 'lucide-react';
+import { api } from '../api';
 import { lireLogo, extrairePalette, themeDepuisPalette, THEME_DEFAUT, encre } from '../theme';
 
 const Champ = ({ label, ...p }) => (
@@ -22,7 +23,7 @@ function Pastille({ couleur, actif, onClick, titre }) {
   );
 }
 
-export default function Parametres({ parametres, setParametres }) {
+export default function Parametres({ parametres, setParametres, compte }) {
   const { entreprise, logo, palette = [], theme } = parametres;
   const fichier = useRef(null);
   const [etat, setEtat] = useState('');
@@ -187,6 +188,39 @@ export default function Parametres({ parametres, setParametres }) {
           </div>
         </div>
       </div>
+      {compte && <Securite email={compte.email} />}
     </section>
+  );
+}
+
+function Securite({ email }) {
+  const [ancien, setAncien] = useState('');
+  const [nouveau, setNouveau] = useState('');
+  const [nouveau2, setNouveau2] = useState('');
+  const [msg, setMsg] = useState(null);
+  const envoyer = async (e) => {
+    e.preventDefault();
+    if (nouveau !== nouveau2) return setMsg({ ok: false, t: 'Les deux mots de passe ne sont pas identiques.' });
+    try {
+      await api.changerMotDePasse(ancien, nouveau);
+      setAncien(''); setNouveau(''); setNouveau2('');
+      setMsg({ ok: true, t: 'Mot de passe modifié. Vos autres appareils ont été déconnectés.' });
+    } catch (err) {
+      setMsg({ ok: false, t: err.message });
+    }
+  };
+  return (
+    <form onSubmit={envoyer} className="glass-soft space-y-3 rounded-2xl p-5 lg:col-span-12">
+      <h3 className="font-semibold text-(--accent-text)">Sécurité du compte</h3>
+      <p className="text-sm text-stone-500">Connecté avec <b>{email}</b></p>
+      <input type="email" autoComplete="username" value={email} readOnly hidden />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Champ label="Mot de passe actuel" type="password" autoComplete="current-password" required value={ancien} onChange={(e) => setAncien(e.target.value)} />
+        <Champ label="Nouveau (10 caractères min.)" type="password" autoComplete="new-password" minLength={10} required value={nouveau} onChange={(e) => setNouveau(e.target.value)} />
+        <Champ label="Confirmez le nouveau" type="password" autoComplete="new-password" required value={nouveau2} onChange={(e) => setNouveau2(e.target.value)} />
+      </div>
+      {msg && <p className={`rounded-xl p-3 text-sm ${msg.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-700'}`}>{msg.t}</p>}
+      <button className="btn btn-primary">Changer le mot de passe</button>
+    </form>
   );
 }

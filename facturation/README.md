@@ -36,3 +36,24 @@ Quand un dossier passe au statut **« Travaux autorisés »** (ou au-delà), le 
 ## Un espace par client
 
 Ouverte dans Claude, l'application donne à chaque personne connectée son propre espace privé (base de l'artefact, chemin `data/users/<id>/`) : paramètres, logo et couleurs, jetons et dossiers. Au premier passage, un écran d'accueil demande le nom de l'entreprise et le logo, et l'espace prend aussitôt les couleurs du logo. Hors de Claude, l'app garde ses données dans le navigateur comme avant.
+
+## Version en ligne avec comptes (email + mot de passe)
+
+`server/serveur.js` sert l'application et gère des comptes clients sécurisés :
+
+- inscription / connexion par email et mot de passe (10 caractères minimum), mots de passe hachés avec scrypt et sel unique ;
+- session dans un cookie `HttpOnly`, `SameSite=Lax`, `Secure` en production (préfixe `__Host-`), jeton de 256 bits dont seule l'empreinte est stockée ;
+- blocage 15 min après 5 essais ratés sur un compte (20 par adresse IP), même message d'erreur que l'email existe ou non ;
+- protection CSRF (en-tête obligatoire), en-têtes de sécurité (CSP, HSTS, X-Frame-Options) ;
+- « mot de passe oublié » par lien email à usage unique valable 1 h ; changer de mot de passe déconnecte les autres appareils ;
+- chaque client ne lit et n'écrit que son propre espace (paramètres, logo et couleurs, jetons, dossiers).
+
+En local :
+
+```bash
+npm install
+npm run build:serveur
+npm run serveur        # http://localhost:3000 — les liens « mot de passe oublié » s'affichent dans la console
+```
+
+En production : un hébergeur Node avec disque persistant (Render, Railway, VPS…), HTTPS obligatoire, variables d'environnement de `.env.exemple`, commande de démarrage `npm run demarrer`. Sauvegarder régulièrement le fichier SQLite.

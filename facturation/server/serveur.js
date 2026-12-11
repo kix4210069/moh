@@ -1,0 +1,343 @@
+// Serveur de l'application : comptes clients (email + mot de passe), sessions, et espace privé de chaque client.
+//
+// Sécurité :
+//  - mots de passe hachés avec scrypt (sel aléatoire par compte), jamais stockés en clair ;
+//  - session = jeton aléatoire de 256 bits dans un cookie HttpOnly / SameSite=Lax (Secure en production),
+//    seule son empreinte SHA-256 est gardée en base ;
+//  - limitation des tentatives de connexion (par adresse IP et par email) ;
+//  - les requêtes qui modifient quelque chose exigent l'en-tête X-Requested-With (protection CSRF) ;
+//  - chaque requête de données est limitée au compte connecté : un client ne peut pas lire l'espace d'un autre ;
+//  - lien « mot de passe oublié » à usage unique, valable 1 heure.
+
+import express from 'express';
+import Database from 'better-sqlite3';
+import nodemailer from 'nodemailer';
+import { randomBytes, scrypt as scryptCb, timingSafeEqual, createHash } from 'node:crypto';
+import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import fs from 'node:fs';
+
+const scrypt = promisify(scryptCb);
+const ici = path.dirname(fileURLToPath(import.meta.url));
+const PROD = process.env.NODE_ENV === 'production';
+const PORT = Number(process.env.PORT) || 3000;
+const URL_APP = process.env.URL_APP || `http://localhost:${PORT}`;
+const FICHIER_BASE = process.env.BASE_DONNEES || path.join(ici, '..', 'donnees', 'facturation.sqlite');
+const DUREE_SESSION = 30 * 24 * 3600 * 1000;
+const DUREE_RESET = 3600 * 1000;
+const MDP_MIN = 10;
+
+// ---------- Base de données ----------
+fs.mkdirSync(path.dirname(FICHIER_BASE), { recursive: true });
+const db = new Database(FICHIER_BASE);
+db.pragma('journal_mode = WAL');
+db.pragma('foreign_keys = ON');
+db.exec(`
+  CREATE TABLE IF NOT EXISTS comptes (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    hash TEXT NOT NULL,
+    cree_le INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS sessions (
+    jeton TEXT PRIMARY KEY,
+    compte TEXT NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
+    expire INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS reinitialisations (
+    jeton TEXT PRIMARY KEY,
+    compte TEXT NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
+    expire INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS espaces (
+    compte TEXT NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
+    cle TEXT NOT NULL,
+    valeur TEXT NOT NULL,
+    PRIMARY KEY (compte, cle)
+  );
+  CREATE TABLE IF NOT EXISTS dossiers (
+    compte TEXT NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
+    id TEXT NOT NULL,
+    valeur TEXT NOT NULL,
+    PRIMARY KEY (compte, id)
+  );
+`);
+
+// ---------- Outils de sécurité ----------
+const empreinte = (s) => createHash('sha256').update(s).digest('hex');
+const jetonAleatoire = () => randomBytes(32).toString('base64url');
+
+async function hacher(mdp) {
+  const sel = randomBytes(16);
+  const cle = await scrypt(mdp.normalize('NFKC'), sel, 64, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+  return `scrypt$32768$8$1$${sel.toString('base64')}$${cle.toString('base64')}`;
+}
+async function verifier(mdp, stocke) {
+  const [, N, r, p, sel, cle] = stocke.split('$');
+  const attendu = Buffer.from(cle, 'base64');
+  const calcule = await scrypt(mdp.normalize('NFKC'), Buffer.from(sel, 'base64'), attendu.length, {
+    N: Number(N), r: Number(r), p: Number(p), maxmem: 64 * 1024 * 1024,
+  });
+  return timingSafeEqual(attendu, calcule);
+}
+// Hachage fictif pour que « email inconnu » et « mauvais mot de passe » prennent le même temps.
+const HASH_LEURRE = await hacher(randomBytes(16).toString('hex'));
+
+const emailValide = (e) => typeof e === 'string' && e.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+const mdpValide = (m) => typeof m === 'string' && m.length >= MDP_MIN && m.length <= 200;
+
+// Limiteur simple en mémoire : n essais par fenêtre de temps et par clé.
+function limiteur(max, fenetre) {
+  const essais = new Map();
+  setInterval(() => { const t = Date.now(); for (const [k, v] of essais) if (v.fin < t) essais.delete(k); }, 60000).unref();
+  return {
+    bloque(cle) { const v = essais.get(cle); return v && v.fin > Date.now() && v.n >= max; },
+    echec(cle) {
+      const t = Date.now(); const v = essais.get(cle);
+      if (!v || v.fin < t) essais.set(cle, { n: 1, fin: t + fenetre }); else v.n++;
+    },
+    effacer(cle) { essais.delete(cle); },
+  };
+}
+const limiteIP = limiteur(20, 15 * 60000);
+const limiteEmail = limiteur(5, 15 * 60000);
+const limiteInscription = limiteur(10, 60 * 60000);
+const limiteOubli = limiteur(5, 60 * 60000);
+
+// ---------- Envoi d'emails (mot de passe oublié) ----------
+const courrier = process.env.SMTP_HOTE
+  ? nodemailer.createTransport({
+      host: process.env.SMTP_HOTE,
+      port: Number(process.env.SMTP_PORT) || 587,
+      secure: Number(process.env.SMTP_PORT) === 465,
+      auth: { user: process.env.SMTP_UTILISATEUR, pass: process.env.SMTP_MOT_DE_PASSE },
+    })
+  : null;
+
+async function envoyerLienReset(email, lien) {
+  if (!courrier) {
+    // Sans serveur d'email configuré (en local), le lien s'affiche dans la console du serveur.
+    console.log(`[mot de passe oublié] ${email} → ${lien}`);
+    return;
+  }
+  await courrier.sendMail({
+    from: process.env.SMTP_EXPEDITEUR || process.env.SMTP_UTILISATEUR,
+    to: email,
+    subject: 'Réinitialisation de votre mot de passe',
+    text: `Bonjour,\n\nPour choisir un nouveau mot de passe, ouvrez ce lien (valable 1 heure) :\n${lien}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez ce message.`,
+  });
+}
+
+// ---------- Sessions ----------
+const COOKIE = PROD ? '__Host-session' : 'session';
+
+function ouvrirSession(res, compte) {
+  const jeton = jetonAleatoire();
+  db.prepare('INSERT INTO sessions (jeton, compte, expire) VALUES (?, ?, ?)').run(empreinte(jeton), compte, Date.now() + DUREE_SESSION);
+  res.cookie(COOKIE, jeton, { httpOnly: true, secure: PROD, sameSite: 'lax', path: '/', maxAge: DUREE_SESSION });
+}
+
+function lireCookie(req) {
+  const brut = req.headers.cookie || '';
+  for (const part of brut.split(';')) {
+    const [k, ...v] = part.trim().split('=');
+    if (k === COOKIE) return decodeURIComponent(v.join('='));
+  }
+  return null;
+}
+
+function sessionCourante(req) {
+  const jeton = lireCookie(req);
+  if (!jeton) return null;
+  const s = db.prepare(
+    'SELECT s.jeton, s.expire, c.id, c.email FROM sessions s JOIN comptes c ON c.id = s.compte WHERE s.jeton = ?'
+  ).get(empreinte(jeton));
+  if (!s) return null;
+  if (s.expire < Date.now()) {
+    db.prepare('DELETE FROM sessions WHERE jeton = ?').run(s.jeton);
+    return null;
+  }
+  return s;
+}
+
+const exigerConnexion = (req, res, next) => {
+  const s = sessionCourante(req);
+  if (!s) return res.status(401).json({ erreur: 'Non connecté.' });
+  req.compte = s;
+  next();
+};
+
+// ---------- Application ----------
+const app = express();
+app.disable('x-powered-by');
+if (process.env.TRUST_PROXY) app.set('trust proxy', 1);
+
+app.use((req, res, next) => {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'same-origin',
+    'Content-Security-Policy':
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+      "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; " +
+      "frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+  });
+  if (PROD) res.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  next();
+});
+
+app.use('/api', express.json({ limit: '3mb' }));
+
+// Protection CSRF : un autre site ne peut pas envoyer cet en-tête sans autorisation CORS (que nous ne donnons pas).
+app.use('/api', (req, res, next) => {
+  if (req.method !== 'GET' && req.get('X-Requested-With') !== 'facturation') {
+    return res.status(403).json({ erreur: 'Requête refusée.' });
+  }
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+
+const ip = (req) => req.ip || 'inconnu';
+
+app.post('/api/inscription', async (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const mdp = req.body?.motDePasse;
+  if (limiteInscription.bloque(ip(req))) return res.status(429).json({ erreur: 'Trop de tentatives. Réessayez plus tard.' });
+  limiteInscription.echec(ip(req));
+  if (!emailValide(email)) return res.status(400).json({ erreur: 'Adresse email invalide.' });
+  if (!mdpValide(mdp)) return res.status(400).json({ erreur: `Le mot de passe doit faire au moins ${MDP_MIN} caractères.` });
+  if (db.prepare('SELECT 1 FROM comptes WHERE email = ?').get(email)) {
+    return res.status(409).json({ erreur: 'Un compte existe déjà avec cette adresse. Connectez-vous ou utilisez « Mot de passe oublié ».' });
+  }
+  const id = jetonAleatoire();
+  db.prepare('INSERT INTO comptes (id, email, hash, cree_le) VALUES (?, ?, ?, ?)').run(id, email, await hacher(mdp), Date.now());
+  ouvrirSession(res, id);
+  res.status(201).json({ compte: { id, email } });
+});
+
+app.post('/api/connexion', async (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const mdp = String(req.body?.motDePasse || '');
+  if (limiteIP.bloque(ip(req)) || limiteEmail.bloque(email)) {
+    return res.status(429).json({ erreur: 'Trop de tentatives. Patientez 15 minutes avant de réessayer.' });
+  }
+  const c = db.prepare('SELECT id, email, hash FROM comptes WHERE email = ?').get(email);
+  const ok = await verifier(mdp, c ? c.hash : HASH_LEURRE);
+  if (!c || !ok) {
+    limiteIP.echec(ip(req));
+    limiteEmail.echec(email);
+    return res.status(401).json({ erreur: 'Email ou mot de passe incorrect.' });
+  }
+  limiteEmail.effacer(email);
+  ouvrirSession(res, c.id);
+  res.json({ compte: { id: c.id, email: c.email } });
+});
+
+app.post('/api/deconnexion', (req, res) => {
+  const jeton = lireCookie(req);
+  if (jeton) db.prepare('DELETE FROM sessions WHERE jeton = ?').run(empreinte(jeton));
+  res.clearCookie(COOKIE, { httpOnly: true, secure: PROD, sameSite: 'lax', path: '/' });
+  res.json({ ok: true });
+});
+
+app.get('/api/moi', exigerConnexion, (req, res) => {
+  res.json({ compte: { id: req.compte.id, email: req.compte.email } });
+});
+
+app.post('/api/mot-de-passe', exigerConnexion, async (req, res) => {
+  const { ancien, nouveau } = req.body || {};
+  const c = db.prepare('SELECT hash FROM comptes WHERE id = ?').get(req.compte.id);
+  if (!(await verifier(String(ancien || ''), c.hash))) return res.status(400).json({ erreur: 'Mot de passe actuel incorrect.' });
+  if (!mdpValide(nouveau)) return res.status(400).json({ erreur: `Le nouveau mot de passe doit faire au moins ${MDP_MIN} caractères.` });
+  db.prepare('UPDATE comptes SET hash = ? WHERE id = ?').run(await hacher(nouveau), req.compte.id);
+  // Déconnecte les autres appareils, garde cette session.
+  db.prepare('DELETE FROM sessions WHERE compte = ? AND jeton != ?').run(req.compte.id, req.compte.jeton);
+  res.json({ ok: true });
+});
+
+app.post('/api/mot-de-passe-oublie', async (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const reponse = { ok: true, message: 'Si un compte existe avec cette adresse, un lien de réinitialisation vient de lui être envoyé.' };
+  if (limiteOubli.bloque(ip(req)) || limiteOubli.bloque(email)) return res.json(reponse);
+  limiteOubli.echec(ip(req));
+  limiteOubli.echec(email);
+  const c = db.prepare('SELECT id, email FROM comptes WHERE email = ?').get(email);
+  if (c) {
+    const jeton = jetonAleatoire();
+    db.prepare('DELETE FROM reinitialisations WHERE compte = ?').run(c.id);
+    db.prepare('INSERT INTO reinitialisations (jeton, compte, expire) VALUES (?, ?, ?)').run(empreinte(jeton), c.id, Date.now() + DUREE_RESET);
+    try {
+      await envoyerLienReset(c.email, `${URL_APP}/?reinitialiser=${jeton}`);
+    } catch (e) {
+      console.error("Envoi de l'email impossible :", e.message);
+    }
+  }
+  res.json(reponse); // Même réponse que le compte existe ou non.
+});
+
+app.post('/api/reinitialiser', async (req, res) => {
+  const { jeton, nouveau } = req.body || {};
+  if (!mdpValide(nouveau)) return res.status(400).json({ erreur: `Le mot de passe doit faire au moins ${MDP_MIN} caractères.` });
+  const r = db.prepare('SELECT jeton, compte, expire FROM reinitialisations WHERE jeton = ?').get(empreinte(String(jeton || '')));
+  if (!r || r.expire < Date.now()) return res.status(400).json({ erreur: 'Ce lien est invalide ou a expiré. Refaites une demande.' });
+  db.prepare('DELETE FROM reinitialisations WHERE jeton = ?').run(r.jeton);
+  db.prepare('UPDATE comptes SET hash = ? WHERE id = ?').run(await hacher(nouveau), r.compte);
+  db.prepare('DELETE FROM sessions WHERE compte = ?').run(r.compte); // déconnecte tous les appareils
+  ouvrirSession(res, r.compte);
+  res.json({ ok: true });
+});
+
+// ---------- Espace privé du compte connecté ----------
+const CLES = new Set(['parametres', 'jetons']);
+const idDossierValide = (id) => typeof id === 'string' && /^[\w-]{1,64}$/.test(id);
+
+app.get('/api/espace', exigerConnexion, (req, res) => {
+  const lignes = db.prepare('SELECT cle, valeur FROM espaces WHERE compte = ?').all(req.compte.id);
+  const espace = Object.fromEntries(lignes.map((l) => [l.cle, JSON.parse(l.valeur)]));
+  const dossiers = db.prepare('SELECT valeur FROM dossiers WHERE compte = ?').all(req.compte.id).map((l) => JSON.parse(l.valeur));
+  res.json({ parametres: espace.parametres || null, jetons: espace.jetons || null, dossiers });
+});
+
+app.put('/api/espace/:cle', exigerConnexion, (req, res) => {
+  if (!CLES.has(req.params.cle)) return res.status(404).json({ erreur: 'Inconnu.' });
+  db.prepare('INSERT INTO espaces (compte, cle, valeur) VALUES (?, ?, ?) ON CONFLICT(compte, cle) DO UPDATE SET valeur = excluded.valeur')
+    .run(req.compte.id, req.params.cle, JSON.stringify(req.body));
+  res.json({ ok: true });
+});
+
+app.put('/api/dossiers/:id', exigerConnexion, (req, res) => {
+  if (!idDossierValide(req.params.id) || req.body?.id !== req.params.id) return res.status(400).json({ erreur: 'Dossier invalide.' });
+  db.prepare('INSERT INTO dossiers (compte, id, valeur) VALUES (?, ?, ?) ON CONFLICT(compte, id) DO UPDATE SET valeur = excluded.valeur')
+    .run(req.compte.id, req.params.id, JSON.stringify(req.body));
+  res.json({ ok: true });
+});
+
+app.delete('/api/dossiers/:id', exigerConnexion, (req, res) => {
+  db.prepare('DELETE FROM dossiers WHERE compte = ? AND id = ?').run(req.compte.id, req.params.id);
+  res.json({ ok: true });
+});
+
+app.use('/api', (req, res) => res.status(404).json({ erreur: 'Inconnu.' }));
+
+// Erreurs (JSON trop gros, illisible…) : jamais de détail technique côté client.
+app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
+  if (err.type === 'entity.too.large') return res.status(413).json({ erreur: 'Données trop volumineuses.' });
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ erreur: 'Requête invalide.' });
+  console.error(err);
+  res.status(500).json({ erreur: 'Erreur interne.' });
+});
+
+// ---------- Fichiers de l'application ----------
+const dist = path.join(ici, '..', 'dist');
+app.use(express.static(dist, { index: false }));
+app.get('/{*chemin}', (req, res) => res.sendFile(path.join(dist, 'index.html')));
+
+// Nettoyage des sessions et liens expirés.
+setInterval(() => {
+  const t = Date.now();
+  db.prepare('DELETE FROM sessions WHERE expire < ?').run(t);
+  db.prepare('DELETE FROM reinitialisations WHERE expire < ?').run(t);
+}, 3600 * 1000).unref();
+
+app.listen(PORT, () => console.log(`Facturation en ligne sur ${URL_APP}`));

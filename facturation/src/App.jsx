@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
-import { Search, Bell, Triangle, Settings, Coins, LayoutDashboard, FolderOpen, BookOpen, Menu as MenuIcon, X, Plus, Loader2 } from 'lucide-react';
+import { Search, Bell, Triangle, Settings, Coins, LayoutDashboard, FolderOpen, BookOpen, Menu as MenuIcon, X, Plus, Loader2, LogOut } from 'lucide-react';
 import Scene from './components/Scene';
 import Dashboard from './components/Dashboard';
 import InvoiceList from './components/InvoiceList';
@@ -8,7 +8,9 @@ import InvoiceForm from './components/InvoiceForm';
 import InvoicePreview from './components/InvoicePreview';
 import CessionCreance from './components/CessionCreance';
 import Bienvenue from './components/Bienvenue';
+import Connexion from './components/Connexion';
 import { ouvrirEspace, chargerEspace, creerSynchro } from './espace';
+import { SERVEUR, api, espaceServeur } from './api';
 import Parametres from './components/Parametres';
 import Jetons from './components/Jetons';
 import { THEME_DEFAUT, appliquerTheme } from './theme';
@@ -136,24 +138,40 @@ function MenuLateral({ id, onglet, aller, parametres, portefeuille, nouvelle }) 
 }
 
 export default function App() {
-  const [factures, setFactures] = useState(charger);
+  const [factures, setFactures] = useState(SERVEUR ? [] : charger);
   const [vue, setVue] = useState({ type: 'dashboard' });
   const [q, setQ] = useState('');
-  const [parametres, setParametres] = useState(chargerParametres);
-  const [portefeuille, setPortefeuille] = useState(chargerJetons);
+  const [parametres, setParametres] = useState(() => (SERVEUR ? { entreprise: ENTREPRISE_VIDE, logo: null, palette: [], theme: THEME_DEFAUT } : chargerParametres()));
+  const [portefeuille, setPortefeuille] = useState(SERVEUR ? JETONS_VIDES : chargerJetons);
   const [menuOuvert, setMenuOuvert] = useState(false);
   // 'demarrage' → 'en-ligne' (espace privé du compte) | 'nouveau' (1er passage) | 'local' (ce navigateur) | 'erreur'
-  const [mode, setMode] = useState(window.claude?.use ? 'demarrage' : 'local');
+  // Version serveur : 'connexion' tant que personne n'est connecté.
+  const [mode, setMode] = useState(SERVEUR || window.claude?.use ? 'demarrage' : 'local');
+  const [compte, setCompte] = useState(null);
+  const [menuCompte, setMenuCompte] = useState(false);
+  const jetonReset = SERVEUR ? new URLSearchParams(location.search).get('reinitialiser') : null;
   const [erreurSync, setErreurSync] = useState(null);
   const synchro = useRef(null);
 
   const demarrer = async () => {
     setMode('demarrage');
     try {
-      const e = await ouvrirEspace();
-      if (!e) return setMode('local');
-      const d = await chargerEspace(e);
-      synchro.current = creerSynchro(e, setErreurSync);
+      let e, d;
+      if (SERVEUR) {
+        const moi = jetonReset ? null : await api.moi();
+        if (!moi) return setMode('connexion');
+        setCompte(moi);
+        e = espaceServeur(moi);
+        d = await api.chargerEspace();
+      } else {
+        e = await ouvrirEspace();
+        if (!e) return setMode('local');
+        d = await chargerEspace(e);
+      }
+      synchro.current = creerSynchro(e, (err) => {
+        setErreurSync(err);
+        if (err?.status === 401) setMode('connexion'); // session expirée
+      });
       if (!d.parametres) return setMode('nouveau');
       const p = { entreprise: {}, logo: null, palette: [], theme: THEME_DEFAUT, ...d.parametres };
       const j = d.jetons?.soldes ? d.jetons : JETONS_VIDES();
@@ -167,6 +185,12 @@ export default function App() {
     }
   };
   useEffect(() => { if (mode === 'demarrage') demarrer(); }, []); // eslint-disable-line
+
+  const deconnecter = async () => {
+    await synchro.current?.attendre();
+    await api.deconnexion().catch(() => {});
+    location.replace(location.pathname); // repart d'une page vierge : rien ne reste de l'espace précédent
+  };
 
   const creerEspace = ({ nom, logo, palette, theme }) => {
     setParametres({ entreprise: { ...ENTREPRISE_VIDE, nom }, logo, palette, theme });
@@ -246,7 +270,9 @@ export default function App() {
     return (
       <MotionConfig reducedMotion="user">
         <Scene />
-        {mode === 'nouveau' ? (
+        {mode === 'connexion' ? (
+          <Connexion jetonReset={jetonReset} onConnecte={() => demarrer()} />
+        ) : mode === 'nouveau' ? (
           <Bienvenue onCreer={creerEspace} />
         ) : (
           <div className="grid min-h-screen place-items-center p-4">
@@ -258,7 +284,7 @@ export default function App() {
                   <p className="mb-4 text-stone-700">Impossible d'ouvrir votre espace pour le moment.</p>
                   <div className="flex flex-wrap justify-center gap-2">
                     <button onClick={demarrer} className="btn btn-primary">Réessayer</button>
-                    <button onClick={() => setMode('local')} className="btn btn-ghost">Continuer sur cet appareil</button>
+                    {!SERVEUR && <button onClick={() => setMode('local')} className="btn btn-ghost">Continuer sur cet appareil</button>}
                   </div>
                 </>
               )}
@@ -335,8 +361,24 @@ export default function App() {
               <button title="Notifications" className="rounded-full border border-white bg-white/70 p-2.5">
                 <Bell size={15} />
               </button>
-              <div className="grid h-9 w-9 place-items-center rounded-full bg-(--accent-2) text-xs font-bold text-(--accent-2-ink)">
-                {(parametres.entreprise.nom.trim().slice(0, 2) || 'VA').toUpperCase()}
+              <div className="relative">
+                <button
+                  onClick={() => compte && setMenuCompte(!menuCompte)}
+                  title={compte ? compte.email : undefined}
+                  className="grid h-9 w-9 place-items-center rounded-full bg-(--accent-2) text-xs font-bold text-(--accent-2-ink)"
+                >
+                  {(parametres.entreprise.nom.trim().slice(0, 2) || 'VA').toUpperCase()}
+                </button>
+                {menuCompte && compte && (
+                  <div className="absolute top-11 right-0 z-30 w-64 rounded-2xl border border-white bg-white/95 p-3 shadow-xl backdrop-blur">
+                    <p className="text-xs text-stone-500">Connecté en tant que</p>
+                    <p className="mb-3 truncate text-sm font-medium">{compte.email}</p>
+                    <button onClick={() => { setMenuCompte(false); aller('parametres'); }} className="w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-stone-900/5">Sécurité du compte</button>
+                    <button onClick={deconnecter} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-rose-700 hover:bg-rose-50">
+                      <LogOut size={14} /> Se déconnecter
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </header>
@@ -376,7 +418,7 @@ export default function App() {
               {vue.type === 'jetons' && (
                 <Jetons portefeuille={portefeuille} onAcheter={(formule, qte, montant) => mouvement(formule, qte, { type: 'achat', montant })} />
               )}
-              {vue.type === 'parametres' && <Parametres parametres={parametres} setParametres={setParametres} />}
+              {vue.type === 'parametres' && <Parametres parametres={parametres} setParametres={setParametres} compte={compte} />}
               {vue.type === 'catalogue' && (
                 <section>
                   <h1 className="text-3xl font-semibold tracking-tight">Catalogue</h1>

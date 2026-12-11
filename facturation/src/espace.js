@@ -52,6 +52,8 @@ export function creerSynchro(e, onErreur) {
     files.set(cle, suite);
   };
   return {
+    // Attend la fin des écritures en cours (avant une déconnexion).
+    attendre: () => Promise.allSettled([...files.values()]),
     // Marque comme déjà enregistré ce qui vient d'être chargé.
     amorcer(parametres, jetons, liste) {
       if (parametres) derniers.set('p', JSON.stringify(parametres));
