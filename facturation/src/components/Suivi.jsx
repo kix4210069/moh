@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Check, Camera, FileSignature, Send, Banknote, FolderInput, Pencil, Trash2, Loader2, Undo2, AlertTriangle, MessagesSquare } from 'lucide-react';
+import { ArrowLeft, Check, Camera, FileSignature, Send, Banknote, FolderInput, Pencil, Trash2, Loader2, Undo2, AlertTriangle, MessagesSquare, CalendarPlus, CalendarDays } from 'lucide-react';
+import { TYPES_RDV, finRdv } from '../agenda';
 import Discussion from './Discussion';
 import { SUGGESTIONS_GARAGE, suggestionsGestion, nonLusLocal, nouveauMessage } from '../discussion';
 import { api, SERVEUR } from '../api';
@@ -15,7 +16,7 @@ const dateFr = (iso) => (iso ? new Date(iso.length === 10 ? iso + 'T12:00' : iso
 const aujourdhui = () => isoLocal(new Date());
 
 // Page de suivi d'un dossier : chaque étape se coche ici et le pourcentage suit.
-export default function Suivi({ facture: f, onMaj, onBack, onModifier, onCession, nomGarage, nonLus = 0, onLu, ouvrirDiscussion }) {
+export default function Suivi({ facture: f, onMaj, onBack, onModifier, onCession, nomGarage, nonLus = 0, onLu, ouvrirDiscussion, rdvs = [], onPlanifier }) {
   const ancreDiscussion = useRef(null);
   useEffect(() => {
     if (ouvrirDiscussion) setTimeout(() => ancreDiscussion.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350);
@@ -58,6 +59,7 @@ export default function Suivi({ facture: f, onMaj, onBack, onModifier, onCession
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button onClick={onBack} className="btn btn-ghost"><ArrowLeft size={16} /> Mes dossiers</button>
         <div className="flex flex-wrap gap-2">
+          {onPlanifier && <button onClick={() => onPlanifier()} className="btn btn-ghost"><CalendarPlus size={16} /> Planifier la pose</button>}
           <button onClick={() => ancreDiscussion.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="btn btn-ghost">
             <MessagesSquare size={16} /> Discussion
             {nonLus > 0 && <span className="rounded-full bg-red-500 px-1.5 text-[11px] font-bold text-white">{nonLus}</span>}
@@ -77,6 +79,19 @@ export default function Suivi({ facture: f, onMaj, onBack, onModifier, onCession
           <p className="text-sm text-stone-500">Part assurance : <b className="text-stone-800">{eur(totaux(f).partAssurance)}</b></p>
         </div>
         <FriseAvancement facture={f} />
+        {rdvs.length > 0 && (
+          <div className="mt-5 flex flex-wrap gap-2 border-t border-stone-200/70 pt-4">
+            {[...rdvs].sort((a, b) => (a.date + a.debut).localeCompare(b.date + b.debut)).map((r) => (
+              <button key={r.id} onClick={() => onPlanifier?.(r)}
+                className={`flex items-center gap-2 rounded-full bg-white/80 px-3 py-1.5 text-sm shadow-sm transition hover:bg-white ${r.statut === 'annule' ? 'line-through opacity-50' : ''}`}>
+                <CalendarDays size={14} className="text-stone-500" />
+                <span className={`h-2 w-2 rounded-full ${(TYPES_RDV[r.type] || TYPES_RDV.autre).point}`} />
+                {TYPES_RDV[r.type]?.label} · {new Date(r.date + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })} {r.debut}–{finRdv(r)}
+                {r.statut === 'fait' && ' ✓'}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* 1. Documents — 20 % */}

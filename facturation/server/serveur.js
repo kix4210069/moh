@@ -14,7 +14,7 @@ import Database from 'better-sqlite3';
 import nodemailer from 'nodemailer';
 import Anthropic from '@anthropic-ai/sdk';
 import { DOCS, consigne } from '../src/documents.js';
-import { randomBytes, scrypt as scryptCb, timingSafeEqual, createHash } from 'node:crypto';
+import { randomBytes, scrypt as scryptCb, timingSafeEqual, createHash, createCipheriv, createDecipheriv } from 'node:crypto';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -67,6 +67,31 @@ db.exec(`
     id TEXT NOT NULL,
     valeur TEXT NOT NULL,
     PRIMARY KEY (compte, id)
+  );
+  -- Agenda : poses et rendez-vous clients du garage
+  CREATE TABLE IF NOT EXISTS rdv (
+    compte TEXT NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
+    id TEXT NOT NULL,
+    valeur TEXT NOT NULL,
+    PRIMARY KEY (compte, id)
+  );
+  -- Connexion Google Agenda (jeton de renouvellement chiffré) et correspondance rdv → événement Google
+  CREATE TABLE IF NOT EXISTS google (
+    compte TEXT PRIMARY KEY REFERENCES comptes(id) ON DELETE CASCADE,
+    refresh TEXT NOT NULL,
+    email TEXT,
+    connecte_le INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS google_evenements (
+    compte TEXT NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
+    rdv TEXT NOT NULL,
+    evenement TEXT NOT NULL,
+    PRIMARY KEY (compte, rdv)
+  );
+  CREATE TABLE IF NOT EXISTS google_etats (
+    etat TEXT PRIMARY KEY,
+    compte TEXT NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
+    expire INTEGER NOT NULL
   );
   -- Discussion entre le garage (compte) et le gestionnaire, un fil par dossier
   CREATE TABLE IF NOT EXISTS messages (
@@ -325,7 +350,8 @@ app.get('/api/espace', exigerConnexion, (req, res) => {
   const lignes = db.prepare('SELECT cle, valeur FROM espaces WHERE compte = ?').all(req.compte.id);
   const espace = Object.fromEntries(lignes.map((l) => [l.cle, JSON.parse(l.valeur)]));
   const dossiers = db.prepare('SELECT valeur FROM dossiers WHERE compte = ?').all(req.compte.id).map((l) => JSON.parse(l.valeur));
-  res.json({ parametres: espace.parametres || null, jetons: espace.jetons || null, dossiers });
+  const rdv = db.prepare('SELECT valeur FROM rdv WHERE compte = ?').all(req.compte.id).map((l) => JSON.parse(l.valeur));
+  res.json({ parametres: espace.parametres || null, jetons: espace.jetons || null, dossiers, rdv });
 });
 
 app.put('/api/espace/:cle', exigerConnexion, (req, res) => {
@@ -365,6 +391,223 @@ app.delete('/api/dossiers/:id', exigerConnexion, (req, res) => {
   db.prepare('DELETE FROM messages WHERE compte = ? AND dossier = ?').run(req.compte.id, req.params.id);
   db.prepare('DELETE FROM lectures WHERE compte = ? AND dossier = ?').run(req.compte.id, req.params.id);
   res.json({ ok: true });
+});
+
+// ---------- Agenda ----------
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const HEURE_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const rdvValide = (r) =>
+  r && idDossierValide(r.id) && DATE_RE.test(r.date) && HEURE_RE.test(r.debut) && Number.isInteger(r.duree) && r.duree >= 5 && r.duree <= 24 * 60;
+
+app.put('/api/rdv/:id', exigerConnexion, (req, res) => {
+  const r = req.body;
+  if (r?.id !== req.params.id || !rdvValide(r)) return res.status(400).json({ erreur: 'Rendez-vous invalide.' });
+  db.prepare('INSERT INTO rdv (compte, id, valeur) VALUES (?, ?, ?) ON CONFLICT(compte, id) DO UPDATE SET valeur = excluded.valeur')
+    .run(req.compte.id, r.id, JSON.stringify(r));
+  res.json({ ok: true });
+  google.pousser(req.compte.id, r).catch((e) => console.error('Google Agenda (envoi) :', e.message));
+});
+
+app.delete('/api/rdv/:id', exigerConnexion, (req, res) => {
+  db.prepare('DELETE FROM rdv WHERE compte = ? AND id = ?').run(req.compte.id, req.params.id);
+  res.json({ ok: true });
+  google.retirer(req.compte.id, req.params.id).catch((e) => console.error('Google Agenda (suppression) :', e.message));
+});
+
+// ---------- Google Agenda (OAuth 2.0) ----------
+// Variables : GOOGLE_CLIENT_ID et GOOGLE_CLIENT_SECRET (console Google Cloud, « ID client OAuth », application Web),
+// URI de redirection autorisée : <URL_APP>/api/google/retour. Le jeton Google est chiffré en base (AES-256-GCM).
+const google = (() => {
+  const ID = process.env.GOOGLE_CLIENT_ID;
+  const SECRET = process.env.GOOGLE_CLIENT_SECRET;
+  const actif = !!(ID && SECRET);
+  const AUTH = process.env.GOOGLE_AUTH_URL || 'https://accounts.google.com/o/oauth2/v2/auth';
+  const TOKEN = process.env.GOOGLE_TOKEN_URL || 'https://oauth2.googleapis.com/token';
+  const API = process.env.GOOGLE_API_URL || 'https://www.googleapis.com/calendar/v3';
+  const REVOKE = process.env.GOOGLE_REVOKE_URL || 'https://oauth2.googleapis.com/revoke';
+  const FUSEAU = process.env.FUSEAU_HORAIRE || 'Europe/Paris';
+  const RETOUR = `${URL_APP}/api/google/retour`;
+  const PORTEE = 'https://www.googleapis.com/auth/calendar.events openid email';
+
+  // Clé de chiffrement : CLE_CHIFFREMENT (64 caractères hexadécimaux) ou, à défaut, un fichier créé à côté de la base.
+  const cle = (() => {
+    if (/^[0-9a-f]{64}$/i.test(process.env.CLE_CHIFFREMENT || '')) return Buffer.from(process.env.CLE_CHIFFREMENT, 'hex');
+    const f = path.join(path.dirname(FICHIER_BASE), 'cle-chiffrement');
+    if (!fs.existsSync(f)) fs.writeFileSync(f, randomBytes(32).toString('hex'), { mode: 0o600 });
+    return Buffer.from(fs.readFileSync(f, 'utf8').trim(), 'hex');
+  })();
+  const chiffrer = (t) => {
+    const iv = randomBytes(12);
+    const c = createCipheriv('aes-256-gcm', cle, iv);
+    const x = Buffer.concat([c.update(t, 'utf8'), c.final()]);
+    return [iv, c.getAuthTag(), x].map((b) => b.toString('base64')).join('.');
+  };
+  const dechiffrer = (s) => {
+    const [iv, tag, x] = s.split('.').map((b) => Buffer.from(b, 'base64'));
+    const d = createDecipheriv('aes-256-gcm', cle, iv);
+    d.setAuthTag(tag);
+    return Buffer.concat([d.update(x), d.final()]).toString('utf8');
+  };
+
+  const acces = new Map(); // compte → { jeton, expire } (en mémoire seulement)
+  async function jeton(compte) {
+    const a = acces.get(compte);
+    if (a && a.expire > Date.now() + 60000) return a.jeton;
+    const g = db.prepare('SELECT refresh FROM google WHERE compte = ?').get(compte);
+    if (!g) return null;
+    const r = await fetch(TOKEN, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ client_id: ID, client_secret: SECRET, refresh_token: dechiffrer(g.refresh), grant_type: 'refresh_token' }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      if (d.error === 'invalid_grant') { // accès retiré depuis le compte Google
+        db.prepare('DELETE FROM google WHERE compte = ?').run(compte);
+        acces.delete(compte);
+      }
+      throw new Error(`jeton refusé (${d.error || r.status})`);
+    }
+    acces.set(compte, { jeton: d.access_token, expire: Date.now() + (d.expires_in || 3600) * 1000 });
+    return d.access_token;
+  }
+
+  async function appelGoogle(compte, methode, chemin, corps) {
+    const t = await jeton(compte);
+    if (!t) return null;
+    const r = await fetch(API + chemin, {
+      method: methode,
+      headers: { Authorization: `Bearer ${t}`, ...(corps && { 'Content-Type': 'application/json' }) },
+      body: corps ? JSON.stringify(corps) : undefined,
+    });
+    if (r.status === 404 || r.status === 410) return { absent: true };
+    if (!r.ok) throw new Error(`Google a répondu ${r.status}`);
+    return r.status === 204 ? {} : r.json();
+  }
+
+  const finDe = (r) => {
+    const [h, m] = r.debut.split(':').map(Number);
+    const d = new Date(`${r.date}T00:00:00Z`);
+    d.setUTCMinutes(h * 60 + m + r.duree);
+    return { date: d.toISOString().slice(0, 10), heure: d.toISOString().slice(11, 16) };
+  };
+  const TYPES = { pose: 'Pose', rdv: 'RDV client', expertise: 'Expertise', autre: 'RDV' };
+  const versGoogle = (r) => {
+    const fin = finDe(r);
+    const titre = [TYPES[r.type] || 'RDV', r.client, r.immat].filter(Boolean).join(' · ');
+    return {
+      summary: r.statut === 'annule' ? `[Annulé] ${titre}` : titre,
+      location: r.lieu || undefined,
+      description: [r.vitrage && `Vitrage : ${r.vitrage}`, r.tel && `Tél : ${r.tel}`, r.dossier && `Dossier : ${r.dossier}`, r.notes].filter(Boolean).join('\n') || undefined,
+      start: { dateTime: `${r.date}T${r.debut}:00`, timeZone: FUSEAU },
+      end: { dateTime: `${fin.date}T${fin.heure}:00`, timeZone: FUSEAU },
+      extendedProperties: { private: { facturation: '1', rdv: r.id } },
+    };
+  };
+
+  return {
+    actif,
+    lienConnexion(compte) {
+      const etat = jetonAleatoire();
+      db.prepare('INSERT INTO google_etats (etat, compte, expire) VALUES (?, ?, ?)').run(empreinte(etat), compte, Date.now() + 10 * 60000);
+      return `${AUTH}?${new URLSearchParams({ client_id: ID, redirect_uri: RETOUR, response_type: 'code', scope: PORTEE, access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state: etat })}`;
+    },
+    async terminer(compte, etat, code) {
+      const e = db.prepare('SELECT compte, expire FROM google_etats WHERE etat = ?').get(empreinte(String(etat || '')));
+      db.prepare('DELETE FROM google_etats WHERE etat = ?').run(empreinte(String(etat || '')));
+      if (!e || e.compte !== compte || e.expire < Date.now()) throw new Error('état invalide');
+      const r = await fetch(TOKEN, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ client_id: ID, client_secret: SECRET, code: String(code || ''), redirect_uri: RETOUR, grant_type: 'authorization_code' }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.refresh_token) throw new Error(`échange refusé (${d.error || r.status})`);
+      let email = null;
+      try { email = JSON.parse(Buffer.from(String(d.id_token).split('.')[1], 'base64url')).email || null; } catch { /* facultatif */ }
+      db.prepare('INSERT INTO google (compte, refresh, email, connecte_le) VALUES (?, ?, ?, ?) ON CONFLICT(compte) DO UPDATE SET refresh = excluded.refresh, email = excluded.email, connecte_le = excluded.connecte_le')
+        .run(compte, chiffrer(d.refresh_token), email, Date.now());
+      acces.set(compte, { jeton: d.access_token, expire: Date.now() + (d.expires_in || 3600) * 1000 });
+      // Envoie tout de suite les rendez-vous à venir
+      const auj = new Date().toISOString().slice(0, 10);
+      for (const l of db.prepare('SELECT valeur FROM rdv WHERE compte = ?').all(compte)) {
+        const rdv = JSON.parse(l.valeur);
+        if (rdv.date >= auj) await this.pousser(compte, rdv).catch(() => {});
+      }
+    },
+    etat(compte) {
+      const g = db.prepare('SELECT email, connecte_le FROM google WHERE compte = ?').get(compte);
+      return { disponible: actif, connecte: !!g, email: g?.email || null };
+    },
+    async deconnecter(compte) {
+      const g = db.prepare('SELECT refresh FROM google WHERE compte = ?').get(compte);
+      db.prepare('DELETE FROM google WHERE compte = ?').run(compte);
+      db.prepare('DELETE FROM google_evenements WHERE compte = ?').run(compte);
+      acces.delete(compte);
+      if (g) await fetch(`${REVOKE}?token=${encodeURIComponent(dechiffrer(g.refresh))}`, { method: 'POST' }).catch(() => {});
+    },
+    async pousser(compte, r) {
+      if (!actif || !db.prepare('SELECT 1 FROM google WHERE compte = ?').get(compte)) return;
+      const lien = db.prepare('SELECT evenement FROM google_evenements WHERE compte = ? AND rdv = ?').get(compte, r.id);
+      if (lien) {
+        const x = await appelGoogle(compte, 'PATCH', `/calendars/primary/events/${encodeURIComponent(lien.evenement)}`, versGoogle(r));
+        if (!x?.absent) return;
+      }
+      const cree = await appelGoogle(compte, 'POST', '/calendars/primary/events', versGoogle(r));
+      if (cree?.id) db.prepare('INSERT INTO google_evenements (compte, rdv, evenement) VALUES (?, ?, ?) ON CONFLICT(compte, rdv) DO UPDATE SET evenement = excluded.evenement').run(compte, r.id, cree.id);
+    },
+    async retirer(compte, id) {
+      const lien = db.prepare('SELECT evenement FROM google_evenements WHERE compte = ? AND rdv = ?').get(compte, id);
+      if (!lien) return;
+      db.prepare('DELETE FROM google_evenements WHERE compte = ? AND rdv = ?').run(compte, id);
+      if (actif) await appelGoogle(compte, 'DELETE', `/calendars/primary/events/${encodeURIComponent(lien.evenement)}`);
+    },
+    // Événements Google de la période (hors ceux créés par l'application), affichés à titre indicatif
+    async evenements(compte, debut, fin) {
+      const d = await appelGoogle(compte, 'GET', `/calendars/primary/events?${new URLSearchParams({ timeMin: debut, timeMax: fin, singleEvents: 'true', orderBy: 'startTime', maxResults: '250' })}`);
+      if (!d || d.absent) return [];
+      return (d.items || [])
+        .filter((e) => e.status !== 'cancelled' && e.extendedProperties?.private?.facturation !== '1')
+        .map((e) => ({ id: e.id, titre: e.summary || '(sans titre)', debut: e.start?.dateTime || e.start?.date, fin: e.end?.dateTime || e.end?.date, journee: !e.start?.dateTime, lieu: e.location || '' }));
+    },
+  };
+})();
+
+const limiteGoogle = limiteur(120, 60 * 60000);
+app.get('/api/google', exigerConnexion, (req, res) => res.json(google.etat(req.compte.id)));
+
+app.get('/api/google/connexion', exigerConnexion, (req, res) => {
+  if (!google.actif) return res.status(503).type('text').send("Google Agenda n'est pas configuré sur ce serveur.");
+  res.redirect(google.lienConnexion(req.compte.id));
+});
+
+app.get('/api/google/retour', exigerConnexion, async (req, res) => {
+  if (req.query.error) return res.redirect('/?google=refuse');
+  try {
+    await google.terminer(req.compte.id, req.query.state, req.query.code);
+    res.redirect('/?google=ok');
+  } catch (e) {
+    console.error('Google Agenda (connexion) :', e.message);
+    res.redirect('/?google=erreur');
+  }
+});
+
+app.delete('/api/google', exigerConnexion, async (req, res) => {
+  await google.deconnecter(req.compte.id);
+  res.json({ ok: true });
+});
+
+app.get('/api/google/evenements', exigerConnexion, async (req, res) => {
+  const { debut, fin } = req.query;
+  if (!/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(String(debut)) || !/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(String(fin))) return res.status(400).json({ erreur: 'Période invalide.' });
+  if (limiteGoogle.bloque(req.compte.id)) return res.json({ evenements: [] });
+  limiteGoogle.echec(req.compte.id);
+  try {
+    res.json({ evenements: await google.evenements(req.compte.id, debut, fin) });
+  } catch (e) {
+    console.error('Google Agenda (lecture) :', e.message);
+    res.status(502).json({ erreur: 'Google Agenda ne répond pas pour le moment.' });
+  }
 });
 
 // ---------- Discussion garage ↔ gestionnaire ----------
@@ -614,6 +857,7 @@ setInterval(() => {
   const t = Date.now();
   db.prepare('DELETE FROM sessions WHERE expire < ?').run(t);
   db.prepare('DELETE FROM reinitialisations WHERE expire < ?').run(t);
+  db.prepare('DELETE FROM google_etats WHERE expire < ?').run(t);
 }, 3600 * 1000).unref();
 
 app.listen(PORT, () => console.log(`Facturation en ligne sur ${URL_APP}`));

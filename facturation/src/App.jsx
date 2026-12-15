@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
-import { Search, Bell, Triangle, Settings, Coins, LayoutDashboard, FolderOpen, BookOpen, Menu as MenuIcon, X, Plus, Loader2, LogOut, Inbox } from 'lucide-react';
+import { Search, Bell, Triangle, Settings, Coins, LayoutDashboard, FolderOpen, BookOpen, Menu as MenuIcon, X, Plus, Loader2, LogOut, Inbox, CalendarDays } from 'lucide-react';
+import Agenda from './components/Agenda';
+import { rdvEssais, depuisDossier } from './agenda';
 import Gestion from './components/Gestion';
 import { nonLusLocal } from './discussion';
 import Scene from './components/Scene';
@@ -24,6 +26,15 @@ import { eur, prochainNumero } from './utils';
 const KEY = 'factures-bris-de-glace';
 const KEY_PARAMS = 'parametres-atelier';
 const KEY_JETONS = 'jetons-atelier';
+const KEY_AGENDA = 'agenda-atelier';
+const chargerAgenda = () => {
+  try {
+    const a = JSON.parse(localStorage.getItem(KEY_AGENDA) || '[]');
+    return Array.isArray(a) ? a : [];
+  } catch {
+    return [];
+  }
+};
 const ENTREPRISE_VIDE = { nom: '', adresse: '', siret: '', tva: '', tel: '', email: '', ville: '' };
 
 function chargerJetons() {
@@ -63,6 +74,7 @@ function charger() {
 const ONGLETS = [
   ['dashboard', 'Tableau de bord', LayoutDashboard],
   ['factures', 'Mes dossiers', FolderOpen],
+  ['agenda', 'Agenda', CalendarDays],
   ['catalogue', 'Catalogue', BookOpen],
   ['jetons', 'Jetons', Coins],
   ['parametres', 'Paramètres', Settings],
@@ -146,6 +158,7 @@ function MenuLateral({ id, onglet, aller, parametres, portefeuille, nouvelle, on
 
 export default function App() {
   const [factures, setFactures] = useState(SERVEUR ? [] : charger);
+  const [rdvs, setRdvs] = useState(SERVEUR ? [] : chargerAgenda);
   const [vue, setVue] = useState({ type: 'dashboard' });
   const [q, setQ] = useState('');
   const [parametres, setParametres] = useState(() => (SERVEUR ? { entreprise: ENTREPRISE_VIDE, logo: null, palette: [], theme: THEME_DEFAUT } : chargerParametres()));
@@ -182,10 +195,11 @@ export default function App() {
       if (!d.parametres) return setMode('nouveau');
       const p = { entreprise: {}, logo: null, palette: [], theme: THEME_DEFAUT, ...d.parametres };
       const j = d.jetons?.soldes ? d.jetons : JETONS_VIDES();
-      synchro.current.amorcer(p, j, d.dossiers);
+      synchro.current.amorcer(p, j, d.dossiers, d.rdv || []);
       setParametres({ ...p, entreprise: { ...ENTREPRISE_VIDE, ...p.entreprise }, theme: { ...THEME_DEFAUT, ...p.theme } });
       setPortefeuille(j);
       setFactures(d.dossiers);
+      setRdvs(d.rdv || []);
       setMode('en-ligne');
     } catch {
       setMode('erreur');
@@ -203,6 +217,7 @@ export default function App() {
     setParametres({ entreprise: { ...ENTREPRISE_VIDE, nom }, logo, palette, theme });
     setPortefeuille(JETONS_VIDES());
     setFactures([]);
+    setRdvs([]);
     setVue({ type: 'dashboard' });
     setMode('en-ligne');
   };
@@ -214,9 +229,33 @@ export default function App() {
       synchro.current.parametres(parametres);
       synchro.current.jetons(portefeuille);
       synchro.current.dossiers(factures);
+      synchro.current.rdv(rdvs);
     }, 500);
     return () => clearTimeout(t);
-  }, [mode, parametres, portefeuille, factures]);
+  }, [mode, parametres, portefeuille, factures, rdvs]);
+
+  useEffect(() => {
+    if (mode !== 'local') return;
+    try {
+      localStorage.setItem(KEY_AGENDA, JSON.stringify(rdvs));
+    } catch {
+      /* stockage indisponible */
+    }
+  }, [rdvs, mode]);
+
+  // Retour de la connexion Google (version serveur) : ?google=ok|refuse|erreur
+  useEffect(() => {
+    if (mode !== 'en-ligne') return;
+    const g = new URLSearchParams(location.search).get('google');
+    if (!g) return;
+    history.replaceState(null, '', location.pathname);
+    const textes = {
+      ok: { ok: true, texte: 'Google Agenda est connecté : vos rendez-vous à venir y ont été ajoutés.' },
+      refuse: { ok: false, texte: "La connexion à Google Agenda a été annulée." },
+      erreur: { ok: false, texte: "La connexion à Google Agenda n'a pas abouti. Réessayez." },
+    };
+    setVue({ type: 'agenda', messageGoogle: textes[g] || textes.erreur });
+  }, [mode]);
 
   useEffect(() => {
     if (mode !== 'local') return;
@@ -445,8 +484,15 @@ export default function App() {
                   onCession={(f) => setVue({ type: 'cession', facture: f })}
                   onSuivi={(f, discussion) => setVue({ type: 'suivi', id: f.id, discussion })}
                   nonLus={nonLus}
-                  onEssais={() => setFactures((all) => [...all, ...genererEssais(all)])}
-                  onRetirerEssais={() => setFactures((all) => all.filter((f) => !f.essai))}
+                  onEssais={() => {
+                    const essais = genererEssais(factures);
+                    setFactures((all) => [...all, ...essais]);
+                    setRdvs((all) => [...all.filter((r) => !r.essai), ...rdvEssais(essais)]);
+                  }}
+                  onRetirerEssais={() => {
+                    setFactures((all) => all.filter((f) => !f.essai));
+                    setRdvs((all) => all.filter((r) => !r.essai));
+                  }}
                   onDelete={(id) => setFactures((all) => all.filter((f) => f.id !== id))}
                   onStatut={(id, statut) => setFactures((all) => all.map((f) => (f.id === id ? { ...f, statut } : f)))}
                 />
@@ -467,11 +513,17 @@ export default function App() {
                   onCession={() => setVue({ type: 'cession', facture: dossierSuivi, retour: 'suivi' })}
                   nomGarage={parametres.entreprise?.nom}
                   ouvrirDiscussion={vue.discussion}
+                  rdvs={rdvs.filter((r) => r.dossier === dossierSuivi.id)}
+                  onPlanifier={(r) => setVue({ type: 'agenda', cle: Date.now(), aCreer: r ? undefined : depuisDossier(dossierSuivi), ouvrir: r })}
                   nonLus={nonLus[dossierSuivi.id] || 0}
                   onLu={(id) => setNonLusServeur((n) => { const { [id]: _, ...reste } = n; return reste; })}
                 />
               )}
               {vue.type === 'gestion' && compte?.gestionnaire && <Gestion />}
+              {vue.type === 'agenda' && (
+                <Agenda key={vue.cle || 'agenda'} rdvs={rdvs} setRdvs={setRdvs} factures={factures} aCreer={vue.aCreer || vue.ouvrir} existant={!!vue.ouvrir}
+                  messageGoogle={vue.messageGoogle} onOuvrirDossier={(id) => setVue({ type: 'suivi', id })} />
+              )}
               {vue.type === 'jetons' && (
                 <Jetons portefeuille={portefeuille} onAcheter={(formule, qte, montant) => mouvement(formule, qte, { type: 'achat', montant })} />
               )}

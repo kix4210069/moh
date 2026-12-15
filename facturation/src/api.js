@@ -40,6 +40,14 @@ export const api = {
   messages: (dossier) => appel('GET', `/api/messages/${encodeURIComponent(dossier)}`).then((d) => d.messages),
   envoyerMessage: (dossier, texte) => appel('POST', `/api/messages/${encodeURIComponent(dossier)}`, { texte }).then((d) => d.messages),
   notifications: (depuis) => appel('GET', `/api/notifications?depuis=${depuis || 0}`),
+  // Google Agenda
+  google: {
+    etat: () => appel('GET', '/api/google'),
+    connecter: () => { location.href = '/api/google/connexion'; },
+    deconnecter: () => appel('DELETE', '/api/google'),
+    evenements: (debut, fin) =>
+      appel('GET', `/api/google/evenements?debut=${encodeURIComponent(debut)}&fin=${encodeURIComponent(fin)}`).then((d) => d.evenements),
+  },
   // Espace gestionnaire
   gestion: {
     dossiers: () => appel('GET', '/api/gestion/dossiers').then((d) => d.dossiers),
@@ -85,12 +93,18 @@ async function preparer(file) {
 // Même forme que l'espace Claude ({ db, id }) pour réutiliser la synchronisation (creerSynchro).
 export function espaceServeur(compte) {
   const docEspace = (k) => ({ set: (v) => appel('PUT', `/api/espace/${k}`, v), delete: () => Promise.resolve() });
-  const docDossier = (k) => ({
-    set: (v) => appel('PUT', `/api/dossiers/${encodeURIComponent(k)}`, v),
-    delete: () => appel('DELETE', `/api/dossiers/${encodeURIComponent(k)}`),
+  const docListe = (route) => (k) => ({
+    set: (v) => appel('PUT', `/api/${route}/${encodeURIComponent(k)}`, v),
+    delete: () => appel('DELETE', `/api/${route}/${encodeURIComponent(k)}`),
   });
+  const docDossier = docListe('dossiers');
+  const docRdv = docListe('rdv');
   return {
     id: compte.id,
-    db: { collection: (chemin) => ({ doc: (k) => (chemin.endsWith('/lists/dossiers') ? docDossier(k) : docEspace(k)) }) },
+    db: {
+      collection: (chemin) => ({
+        doc: (k) => (chemin.endsWith('/lists/dossiers') ? docDossier(k) : chemin.endsWith('/lists/rdv') ? docRdv(k) : docEspace(k)),
+      }),
+    },
   };
 }

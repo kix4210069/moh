@@ -21,11 +21,12 @@ export async function ouvrirEspace() {
 
 const racine = ({ db, id }) => db.collection(`data/users/${id}`);
 const dossiers = ({ db, id }) => db.collection(`data/users/${id}/lists/dossiers`);
+const agenda = ({ db, id }) => db.collection(`data/users/${id}/lists/rdv`);
 
 // Charge l'espace. parametres = null : espace jamais créé (premier passage).
 export async function chargerEspace(e) {
-  const [p, j, d] = await avecDelai(
-    Promise.all([racine(e).doc('parametres').get(), racine(e).doc('jetons').get(), dossiers(e).get()])
+  const [p, j, d, r] = await avecDelai(
+    Promise.all([racine(e).doc('parametres').get(), racine(e).doc('jetons').get(), dossiers(e).get(), agenda(e).get()])
   );
   // Une lecture venue du cache qui ne trouve rien ne prouve pas que l'espace est vide.
   if (!p.exists && p.metadata?.fromCache) throw new Error('cache');
@@ -33,6 +34,7 @@ export async function chargerEspace(e) {
     parametres: p.exists ? p.data() : null,
     jetons: j.exists ? j.data() : null,
     dossiers: d.docs.map((s) => s.data()),
+    rdv: r.docs.map((s) => s.data()),
   };
 }
 
@@ -51,25 +53,30 @@ export function creerSynchro(e, onErreur) {
       .then(() => onErreur(null), (err) => { derniers.delete(cle); onErreur(err); });
     files.set(cle, suite);
   };
-  return {
+  const synchro = {
     // Attend la fin des écritures en cours (avant une déconnexion).
     attendre: () => Promise.allSettled([...files.values()]),
     // Marque comme déjà enregistré ce qui vient d'être chargé.
-    amorcer(parametres, jetons, liste) {
+    amorcer(parametres, jetons, liste, rdvs = []) {
       if (parametres) derniers.set('p', JSON.stringify(parametres));
       if (jetons) derniers.set('j', JSON.stringify(jetons));
       for (const f of liste) derniers.set('d:' + f.id, JSON.stringify(f));
+      for (const r of rdvs) derniers.set('r:' + r.id, JSON.stringify(r));
     },
     parametres: (v) => ecrire('p', racine(e).doc('parametres'), v),
     jetons: (v) => ecrire('j', racine(e).doc('jetons'), v),
-    dossiers(liste) {
-      const ids = new Set(liste.map((f) => f.id));
-      for (const f of liste) ecrire('d:' + f.id, dossiers(e).doc(f.id), f);
-      for (const cle of [...derniers.keys()]) {
-        if (cle.startsWith('d:') && derniers.get(cle) !== null && !ids.has(cle.slice(2))) {
-          ecrire(cle, dossiers(e).doc(cle.slice(2)), null);
-        }
-      }
-    },
+    dossiers: (liste) => liste_(dossiers(e), 'd:', liste),
+    rdv: (liste) => liste_(agenda(e), 'r:', liste),
   };
+  // Une liste = un document par élément ; ceux qui disparaissent sont supprimés.
+  function liste_(collection, prefixe, liste) {
+    const ids = new Set(liste.map((x) => x.id));
+    for (const x of liste) ecrire(prefixe + x.id, collection.doc(x.id), x);
+    for (const cle of [...derniers.keys()]) {
+      if (cle.startsWith(prefixe) && derniers.get(cle) !== null && !ids.has(cle.slice(prefixe.length))) {
+        ecrire(cle, collection.doc(cle.slice(prefixe.length)), null);
+      }
+    }
+  }
+  return synchro;
 }

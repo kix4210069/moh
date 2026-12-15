@@ -54,6 +54,7 @@ Dans **Environment** (ou **Advanced → Add Environment Variable**) :
 | `URL_APP` | l'adresse publique, par ex. `https://facturation.onrender.com` (ou votre domaine) |
 | `ANTHROPIC_API_KEY` | votre clé API Claude (scan des documents) — facultatif |
 | `GESTIONNAIRES` | votre email de connexion (plusieurs : séparés par des virgules). Ces comptes ont l'onglet **Gestion** : dossiers complets de tous les garages + discussion |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | connexion Google Agenda (voir ci-dessous) — facultatif |
 | `NOM_GESTIONNAIRE` | nom affiché aux garages sur vos messages, ex. `Lime Pare-Brise` |
 | `SMTP_HOTE`, `SMTP_PORT`, `SMTP_UTILISATEUR`, `SMTP_MOT_DE_PASSE`, `SMTP_EXPEDITEUR` | votre service d'emails — facultatif |
 
@@ -112,3 +113,17 @@ Pensez à mettre à jour `URL_APP`.
 | Connexion impossible, on revient toujours à l'écran de connexion | site ouvert en `http://` au lieu de `https://` (les cookies sécurisés exigent HTTPS) |
 | « Le scan IA n'est pas encore activé » | `ANTHROPIC_API_KEY` manquante |
 | « mal configuré (clé API refusée) » | clé API Claude invalide ou sans crédit |
+
+
+## Connexion Google Agenda (facultatif)
+
+Une fois activée, chaque garage clique sur **Agenda → Se connecter avec Google**. Ses poses et rendez-vous sont alors ajoutés, modifiés et supprimés automatiquement dans son Google Agenda (et donc sur son téléphone). Ses événements Google personnels s'affichent aussi dans l'agenda de l'application, en pointillés.
+
+1. Allez sur https://console.cloud.google.com, créez un projet (ex. « Facturation »).
+2. **API et services → Bibliothèque** : activez **Google Calendar API**.
+3. **API et services → Écran de consentement OAuth** : type « Externe », nom de l'application, votre email. Ajoutez le champ d'application `.../auth/calendar.events`.
+   Tant que l'application est « En test », seuls les comptes Google ajoutés comme **utilisateurs test** peuvent se connecter (100 maximum). Pour l'ouvrir à tous les garages, demandez la **validation** de l'application à Google (quelques jours, une page de règles de confidentialité est demandée).
+4. **API et services → Identifiants → Créer des identifiants → ID client OAuth**, type **Application Web**.
+   URI de redirection autorisé : `https://votre-adresse/api/google/retour` (ex. `https://facturation-xxxx.onrender.com/api/google/retour`, ou votre domaine).
+5. Copiez l'ID client et le code secret dans `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` sur Render.
+6. Facultatif : `CLE_CHIFFREMENT` (64 caractères hexadécimaux, ex. généré par `openssl rand -hex 32`) pour chiffrer les accès Google en base. Sans elle, une clé est créée dans le disque `/var/data`.
