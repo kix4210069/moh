@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
-import { Search, Bell, Triangle, Settings, Coins, LayoutDashboard, FolderOpen, BookOpen, Menu as MenuIcon, X, Plus, Loader2, LogOut } from 'lucide-react';
+import { Search, Bell, Triangle, Settings, Coins, LayoutDashboard, FolderOpen, BookOpen, Menu as MenuIcon, X, Plus, Loader2, LogOut, Inbox } from 'lucide-react';
+import Gestion from './components/Gestion';
+import { nonLusLocal } from './discussion';
 import Scene from './components/Scene';
 import Dashboard from './components/Dashboard';
 import InvoiceList from './components/InvoiceList';
@@ -84,7 +86,7 @@ function Logo({ parametres }) {
 }
 
 // Menu latéral (fixe sur ordinateur, tiroir sur téléphone)
-function MenuLateral({ id, onglet, aller, parametres, portefeuille, nouvelle }) {
+function MenuLateral({ id, onglet, aller, parametres, portefeuille, nouvelle, onglets = ONGLETS, badges = {} }) {
   return (
     <div className="flex h-full flex-col gap-6 p-5">
       <Logo parametres={parametres} />
@@ -95,7 +97,7 @@ function MenuLateral({ id, onglet, aller, parametres, portefeuille, nouvelle }) 
 
       <nav className="flex flex-col gap-1">
         <p className="mb-1 px-3 text-[11px] font-medium tracking-wide text-stone-400">Menu</p>
-        {ONGLETS.map(([k, label, Icon]) => (
+        {onglets.map(([k, label, Icon]) => (
           <button
             key={k}
             onClick={() => aller(k)}
@@ -111,7 +113,10 @@ function MenuLateral({ id, onglet, aller, parametres, portefeuille, nouvelle }) 
               />
             )}
             <Icon size={18} className="relative" />
-            <span className="relative">{label}</span>
+            <span className="relative flex-1">{label}</span>
+            {badges[k] > 0 && (
+              <span className="relative min-w-5 rounded-full bg-red-500 px-1.5 text-center text-[11px] font-bold text-white" title="Messages non lus">{badges[k]}</span>
+            )}
           </button>
         ))}
       </nav>
@@ -250,6 +255,36 @@ export default function App() {
   const onglet = ['form', 'apercu', 'cession', 'suivi'].includes(vue.type) ? 'factures' : vue.type;
   const majDossier = (maj) => setFactures((all) => all.map((x) => (x.id === maj.id ? maj : x)));
   const dossierSuivi = vue.type === 'suivi' ? factures.find((x) => x.id === vue.id) : null;
+
+  // Messages non lus du gestionnaire, par dossier. Version serveur : interrogée toutes les 15 s,
+  // avec les étapes (80 % / 100 %) que le gestionnaire a fait avancer de son côté.
+  const [nonLusServeur, setNonLusServeur] = useState({});
+  const depuisGestion = useRef(null);
+  useEffect(() => {
+    if (!SERVEUR || mode !== 'en-ligne') return;
+    let fini = false;
+    const verifier = async () => {
+      try {
+        const n = await api.notifications(depuisGestion.current ?? 0);
+        if (fini) return;
+        setNonLusServeur(n.nonLus);
+        if (depuisGestion.current !== null && n.majs.length) {
+          const majs = new Map(n.majs.map((d) => [d.id, d]));
+          setFactures((all) => all.map((x) => {
+            const d = majs.get(x.id);
+            return d ? { ...x, statut: d.statut, envoiAssurance: d.envoiAssurance, paiement: d.paiement, majGestion: d.majGestion } : x;
+          }));
+        }
+        depuisGestion.current = n.maintenant;
+      } catch { /* réessaie au prochain passage */ }
+    };
+    verifier();
+    const t = setInterval(verifier, 15000);
+    return () => { fini = true; clearInterval(t); };
+  }, [mode]);
+  const nonLus = SERVEUR ? nonLusServeur : Object.fromEntries(factures.map((x) => [x.id, nonLusLocal(x)]).filter(([, n]) => n));
+  const totalNonLus = Object.values(nonLus).reduce((a, b) => a + b, 0);
+  const onglets = compte?.gestionnaire ? [...ONGLETS.slice(0, 2), ['gestion', 'Gestion', Inbox], ...ONGLETS.slice(2)] : ONGLETS;
   const signerCession = (cession) => {
     const maj = { ...vue.facture, cession: cession || undefined };
     setFactures((all) => all.map((x) => (x.id === maj.id ? maj : x)));
@@ -310,7 +345,7 @@ export default function App() {
       <div className="flex min-h-screen">
         {/* Menu à gauche (ordinateur) */}
         <aside className="no-print sticky top-0 hidden h-screen w-64 shrink-0 border-r border-white bg-white/55 backdrop-blur-2xl lg:block">
-          <MenuLateral id="fixe" onglet={onglet} aller={aller} parametres={parametres} portefeuille={portefeuille} nouvelle={nouvelle} />
+          <MenuLateral id="fixe" onglet={onglet} aller={aller} parametres={parametres} portefeuille={portefeuille} nouvelle={nouvelle} onglets={onglets} badges={{ factures: totalNonLus }} />
         </aside>
 
         {/* Menu en tiroir (téléphone / tablette) */}
@@ -334,7 +369,7 @@ export default function App() {
                 <button onClick={() => setMenuOuvert(false)} className="absolute top-5 right-4 rounded-full p-1.5 text-stone-500 hover:bg-stone-900/5" title="Fermer le menu">
                   <X size={18} />
                 </button>
-                <MenuLateral id="tiroir" onglet={onglet} aller={aller} parametres={parametres} portefeuille={portefeuille} nouvelle={() => { setMenuOuvert(false); nouvelle(); }} />
+                <MenuLateral id="tiroir" onglet={onglet} aller={aller} parametres={parametres} portefeuille={portefeuille} nouvelle={() => { setMenuOuvert(false); nouvelle(); }} onglets={onglets} badges={{ factures: totalNonLus }} />
               </motion.aside>
             </>
           )}
@@ -408,7 +443,8 @@ export default function App() {
                   onView={(f) => setVue({ type: 'apercu', facture: f })}
                   onEdit={(f) => setVue({ type: 'form', facture: f })}
                   onCession={(f) => setVue({ type: 'cession', facture: f })}
-                  onSuivi={(f) => setVue({ type: 'suivi', id: f.id })}
+                  onSuivi={(f, discussion) => setVue({ type: 'suivi', id: f.id, discussion })}
+                  nonLus={nonLus}
                   onEssais={() => setFactures((all) => [...all, ...genererEssais(all)])}
                   onRetirerEssais={() => setFactures((all) => all.filter((f) => !f.essai))}
                   onDelete={(id) => setFactures((all) => all.filter((f) => f.id !== id))}
@@ -429,8 +465,13 @@ export default function App() {
                   onBack={() => setVue({ type: 'factures' })}
                   onModifier={() => setVue({ type: 'form', facture: dossierSuivi })}
                   onCession={() => setVue({ type: 'cession', facture: dossierSuivi, retour: 'suivi' })}
+                  nomGarage={parametres.entreprise?.nom}
+                  ouvrirDiscussion={vue.discussion}
+                  nonLus={nonLus[dossierSuivi.id] || 0}
+                  onLu={(id) => setNonLusServeur((n) => { const { [id]: _, ...reste } = n; return reste; })}
                 />
               )}
+              {vue.type === 'gestion' && compte?.gestionnaire && <Gestion />}
               {vue.type === 'jetons' && (
                 <Jetons portefeuille={portefeuille} onAcheter={(formule, qte, montant) => mouvement(formule, qte, { type: 'achat', montant })} />
               )}

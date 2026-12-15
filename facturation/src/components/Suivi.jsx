@@ -1,6 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Check, Camera, FileSignature, Send, Banknote, FolderInput, Pencil, Trash2, Loader2, Undo2, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Check, Camera, FileSignature, Send, Banknote, FolderInput, Pencil, Trash2, Loader2, Undo2, AlertTriangle, MessagesSquare } from 'lucide-react';
+import Discussion from './Discussion';
+import { SUGGESTIONS_GARAGE, suggestionsGestion, nonLusLocal, nouveauMessage } from '../discussion';
+import { api, SERVEUR } from '../api';
 import { FriseAvancement } from './Avancement';
 import { DOCS } from '../documents';
 import { DOCS_REQUIS, avancement, compresserPhoto } from '../avancement';
@@ -12,7 +15,11 @@ const dateFr = (iso) => (iso ? new Date(iso.length === 10 ? iso + 'T12:00' : iso
 const aujourdhui = () => isoLocal(new Date());
 
 // Page de suivi d'un dossier : chaque étape se coche ici et le pourcentage suit.
-export default function Suivi({ facture: f, onMaj, onBack, onModifier, onCession }) {
+export default function Suivi({ facture: f, onMaj, onBack, onModifier, onCession, nomGarage, nonLus = 0, onLu, ouvrirDiscussion }) {
+  const ancreDiscussion = useRef(null);
+  useEffect(() => {
+    if (ouvrirDiscussion) setTimeout(() => ancreDiscussion.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350);
+  }, [ouvrirDiscussion]);
   const [ajout, setAjout] = useState(false);
   const [erreur, setErreur] = useState('');
   const { pct, etapes } = avancement(f);
@@ -50,7 +57,13 @@ export default function Suivi({ facture: f, onMaj, onBack, onModifier, onCession
     <section className="mx-auto max-w-5xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button onClick={onBack} className="btn btn-ghost"><ArrowLeft size={16} /> Mes dossiers</button>
-        <button onClick={onModifier} className="btn btn-ghost"><Pencil size={16} /> Modifier le dossier</button>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => ancreDiscussion.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="btn btn-ghost">
+            <MessagesSquare size={16} /> Discussion
+            {nonLus > 0 && <span className="rounded-full bg-red-500 px-1.5 text-[11px] font-bold text-white">{nonLus}</span>}
+          </button>
+          <button onClick={onModifier} className="btn btn-ghost"><Pencil size={16} /> Modifier le dossier</button>
+        </div>
       </div>
 
       <div className="glass-soft rounded-2xl p-6">
@@ -144,7 +157,7 @@ export default function Suivi({ facture: f, onMaj, onBack, onModifier, onCession
       <Etape numero={3} pct={80} titre="Envoyé à l'assurance" fait={fait.envoi} icone={Send}>
         {fait.envoi ? (
           <Fait texte={`Envoyé${f.envoiAssurance ? ` le ${dateFr(f.envoiAssurance)}` : ''} à ${f.assurance?.compagnie || "l'assurance"}`}
-            onAnnuler={f.statut === 'envoyee' ? () => maj({ statut: statutAvant, envoiAssurance: undefined }) : null} />
+            onAnnuler={f.statut === 'envoyee' && !f.majGestion ? () => maj({ statut: statutAvant, envoiAssurance: undefined }) : null} />
         ) : (
           <div className="space-y-2">
             {(!fait.documents || !fait.travaux) && (
@@ -159,7 +172,7 @@ export default function Suivi({ facture: f, onMaj, onBack, onModifier, onCession
       <Etape numero={4} pct={100} titre="Paiement de l'assurance reçu" fait={fait.paiement} icone={Banknote}>
         {fait.paiement ? (
           <Fait texte={`Paiement reçu${f.paiement ? ` le ${dateFr(f.paiement)}` : ''} · ${eur(totaux(f).partAssurance)}`}
-            onAnnuler={() => maj({ statut: 'envoyee', paiement: undefined })} />
+            onAnnuler={f.majGestion ? null : () => maj({ statut: 'envoyee', paiement: undefined })} />
         ) : (
           <button type="button" disabled={!fait.envoi} onClick={() => maj({ statut: 'payee', paiement: aujourdhui() })} className="btn btn-primary disabled:cursor-not-allowed disabled:opacity-40">
             <Banknote size={16} /> Paiement reçu
@@ -172,6 +185,10 @@ export default function Suivi({ facture: f, onMaj, onBack, onModifier, onCession
           Dossier terminé : l'assurance a payé.
         </motion.p>
       )}
+
+      <div ref={ancreDiscussion} className="scroll-mt-4">
+        <DiscussionDossier f={f} onMaj={onMaj} nomGarage={nomGarage} onLu={onLu} />
+      </div>
     </section>
   );
 }
@@ -197,3 +214,74 @@ const Fait = ({ texte, onAnnuler }) => (
     {onAnnuler && <button type="button" onClick={onAnnuler} className="flex items-center gap-1 text-xs text-stone-500 hover:text-stone-800"><Undo2 size={12} /> Annuler</button>}
   </div>
 );
+
+// Discussion du dossier, côté garage.
+// Version serveur : les messages sont sur le serveur et le gestionnaire répond depuis son propre compte.
+// Version Claude / navigateur : les messages sont gardés dans le dossier ; un sélecteur permet d'essayer les deux côtés.
+function DiscussionDossier({ f, onMaj, nomGarage, onLu }) {
+  const [messages, setMessages] = useState([]);
+  const [chargement, setChargement] = useState(SERVEUR);
+  const [erreur, setErreur] = useState('');
+  const [role, setRole] = useState('garage');
+
+  useEffect(() => {
+    if (!SERVEUR) return;
+    let fini = false;
+    const charger = () =>
+      api.messages(f.id).then(
+        (m) => { if (!fini) { setMessages(m); setErreur(''); setChargement(false); onLu?.(f.id); } },
+        () => { if (!fini) { setErreur('Messages indisponibles pour le moment.'); setChargement(false); } }
+      );
+    charger();
+    const t = setInterval(charger, 10000);
+    return () => { fini = true; clearInterval(t); };
+  }, [f.id]); // eslint-disable-line
+
+  // Version locale : ouvrir le fil côté garage marque les messages du gestionnaire comme lus.
+  const locaux = f.messages || [];
+  const dernier = locaux.at(-1)?.id || 0;
+  useEffect(() => {
+    if (SERVEUR || role !== 'garage' || !nonLusLocal(f, 'garage')) return;
+    onMaj({ ...f, lu: { ...f.lu, garage: dernier } });
+  }, [dernier, role]); // eslint-disable-line
+
+  if (SERVEUR) {
+    return (
+      <Discussion
+        titre="Discussion avec votre gestionnaire"
+        sousTitre="Il vous tient informé des avancées et des relances ; posez-lui vos questions ici."
+        messages={messages}
+        moi="garage"
+        chargement={chargement}
+        erreur={erreur}
+        suggestions={SUGGESTIONS_GARAGE}
+        onEnvoyer={async (t) => setMessages(await api.envoyerMessage(f.id, t))}
+      />
+    );
+  }
+
+  const envoyer = (t) => {
+    const m = nouveauMessage(role, role === 'garage' ? nomGarage || 'Garage' : 'Gestionnaire', t);
+    onMaj({ ...f, messages: [...locaux, m], lu: { ...f.lu, [role]: m.id } });
+  };
+  return (
+    <Discussion
+      titre={role === 'garage' ? 'Discussion avec votre gestionnaire' : `Discussion avec ${nomGarage || 'le garage'}`}
+      sousTitre="Essai : choisissez qui écrit. En ligne, chacun écrit depuis son propre compte."
+      messages={locaux}
+      moi={role}
+      suggestions={role === 'garage' ? SUGGESTIONS_GARAGE : suggestionsGestion(f)}
+      onEnvoyer={envoyer}
+      entete={
+        <div className="flex rounded-full bg-stone-900/5 p-1 text-xs font-medium" role="radiogroup" aria-label="Écrire en tant que">
+          {[['garage', 'Garage'], ['gestion', 'Gestionnaire']].map(([k, l]) => (
+            <button key={k} type="button" role="radio" aria-checked={role === k} onClick={() => setRole(k)}
+              className={`rounded-full px-3 py-1 transition ${role === k ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500 hover:text-stone-800'}`}>
+              {l}
+            </button>
+          ))}
+        </div>
+      }
+    />
+  );
+}

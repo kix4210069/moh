@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Search, Eye, Pencil, Trash2, Plus, FileSignature, ListChecks, FlaskConical, X } from 'lucide-react';
+import { Search, Eye, Pencil, Trash2, Plus, FileSignature, ListChecks, FlaskConical, X, MessagesSquare } from 'lucide-react';
 import { STATUTS, AUTORISE } from '../data';
 import { BarreAvancement } from './Avancement';
 import { eur, totaux } from '../utils';
 
-export default function InvoiceList({ factures, q, setQ, onNew, onView, onEdit, onDelete, onStatut, onCession, onSuivi, onEssais, onRetirerEssais }) {
+export default function InvoiceList({ factures, q, setQ, onNew, onView, onEdit, onDelete, onStatut, onCession, onSuivi, onEssais, onRetirerEssais, nonLus = {} }) {
   const [filtre, setFiltre] = useState('tous');
   const [aSupprimer, setASupprimer] = useState(null);
 
@@ -127,6 +127,10 @@ export default function InvoiceList({ factures, q, setQ, onNew, onView, onEdit, 
                         <span title="La cession de créance sera disponible une fois les travaux autorisés" className="cursor-not-allowed opacity-30"><FileSignature size={16} /></span>
                       )}
                       <button title="Suivi du dossier" onClick={() => onSuivi(f)} className="hover:text-stone-900"><ListChecks size={16} /></button>
+                      <button title={nonLus[f.id] ? `${nonLus[f.id]} message(s) non lu(s)` : 'Discussion avec le gestionnaire'} onClick={() => onSuivi(f, true)} className="relative hover:text-stone-900">
+                        <MessagesSquare size={16} />
+                        {nonLus[f.id] > 0 && <span className="absolute -top-2 -right-2.5 min-w-4 rounded-full bg-red-500 px-1 text-center text-[10px] leading-4 font-bold text-white">{nonLus[f.id]}</span>}
+                      </button>
                       <button title="Aperçu" onClick={() => onView(f)} className="hover:text-stone-900"><Eye size={16} /></button>
                       <button title="Modifier" onClick={() => onEdit(f)} className="hover:text-stone-900"><Pencil size={16} /></button>
                       <button

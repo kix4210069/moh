@@ -53,6 +53,8 @@ Dans **Environment** (ou **Advanced → Add Environment Variable**) :
 | `BASE_DONNEES` | `/var/data/facturation.sqlite` |
 | `URL_APP` | l'adresse publique, par ex. `https://facturation.onrender.com` (ou votre domaine) |
 | `ANTHROPIC_API_KEY` | votre clé API Claude (scan des documents) — facultatif |
+| `GESTIONNAIRES` | votre email de connexion (plusieurs : séparés par des virgules). Ces comptes ont l'onglet **Gestion** : dossiers complets de tous les garages + discussion |
+| `NOM_GESTIONNAIRE` | nom affiché aux garages sur vos messages, ex. `Lime Pare-Brise` |
 | `SMTP_HOTE`, `SMTP_PORT`, `SMTP_UTILISATEUR`, `SMTP_MOT_DE_PASSE`, `SMTP_EXPEDITEUR` | votre service d'emails — facultatif |
 
 Ne mettez jamais ces valeurs dans GitHub : elles restent uniquement dans Render.

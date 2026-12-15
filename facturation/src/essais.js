@@ -2,6 +2,7 @@
 // Ils portent `essai: true` pour pouvoir être retirés d'un clic.
 import { isoLocal } from './data';
 import { prochainNumero } from './utils';
+import { SERVEUR } from './api';
 
 const svg = (contenu, l, h) =>
   'data:image/svg+xml;charset=utf-8,' +
@@ -92,6 +93,19 @@ export function genererEssais(factures) {
     }
     if (etape >= 3) f.envoiAssurance = jour(0);
     if (etape >= 4) f.paiement = jour(0);
+    // Quelques échanges d'exemple avec le gestionnaire (en ligne, la discussion est gardée sur le serveur)
+    if (!SERVEUR && etape >= 1) {
+      const t0 = Date.now() - 3 * 3600e3;
+      const msg = (i, auteur, texte, auto = false) => ({ id: (t0 + i * 600e3) * 1000, auteur, nom: auteur === 'gestion' ? 'Gestionnaire' : 'Mon garage', texte, auto, date: t0 + i * 600e3 });
+      f.messages = [msg(0, 'gestion', `Bonjour, nous prenons en charge le dossier ${f.id} (${m.client.nom}). Nous vous tiendrons informé ici.`)];
+      if (etape === 1) f.messages.push(msg(1, 'gestion', 'Documents bien reçus (20 %). Il reste à faire signer la cession de créance au client.'));
+      if (etape === 2) f.messages.push(msg(1, 'garage', 'Cession signée et photos ajoutées. Vous pouvez envoyer ?'), msg(2, 'gestion', "Parfait, le dossier est complet (50 %). Nous l'envoyons à l'assurance aujourd'hui."));
+      if (etape >= 3) f.messages.push(msg(1, 'gestion', "Dossier envoyé à l'assurance. Avancement : 80 %.", true));
+      if (etape === 3) f.messages.push(msg(2, 'garage', "Merci ! Vous avez un délai de réponse de l'assurance ?"), msg(3, 'gestion', 'En général 2 à 3 semaines. Nous les relançons dans 10 jours sans nouvelles.'));
+      if (etape === 4) f.messages.push(msg(2, 'gestion', "Paiement de l'assurance reçu. Dossier terminé : 100 %.", true));
+      // le dernier message du gestionnaire reste « non lu » pour montrer la pastille
+      f.lu = { garage: f.messages.at(-2)?.id || 0 };
+    }
     liste.push(f);
     return f;
   });

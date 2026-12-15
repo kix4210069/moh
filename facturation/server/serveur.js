@@ -29,6 +29,10 @@ const FICHIER_BASE = process.env.BASE_DONNEES || path.join(ici, '..', 'donnees',
 const DUREE_SESSION = 30 * 24 * 3600 * 1000;
 const DUREE_RESET = 3600 * 1000;
 const MDP_MIN = 10;
+// Comptes gestionnaires (vous) : ils voient les dossiers complets de tous les garages partenaires et leur écrivent.
+const GESTIONNAIRES = new Set((process.env.GESTIONNAIRES || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean));
+const estGestionnaire = (email) => GESTIONNAIRES.has(String(email).toLowerCase());
+const MSG_MAX = 4000;
 
 // ---------- Base de données ----------
 fs.mkdirSync(path.dirname(FICHIER_BASE), { recursive: true });
@@ -63,6 +67,26 @@ db.exec(`
     id TEXT NOT NULL,
     valeur TEXT NOT NULL,
     PRIMARY KEY (compte, id)
+  );
+  -- Discussion entre le garage (compte) et le gestionnaire, un fil par dossier
+  CREATE TABLE IF NOT EXISTS messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    compte TEXT NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
+    dossier TEXT NOT NULL,
+    auteur TEXT NOT NULL CHECK (auteur IN ('garage', 'gestion')),
+    nom TEXT NOT NULL,
+    texte TEXT NOT NULL,
+    auto INTEGER NOT NULL DEFAULT 0,
+    date INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS messages_fil ON messages (compte, dossier, id);
+  -- Dernier message lu, par fil et par côté
+  CREATE TABLE IF NOT EXISTS lectures (
+    compte TEXT NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
+    dossier TEXT NOT NULL,
+    cote TEXT NOT NULL,
+    dernier INTEGER NOT NULL,
+    PRIMARY KEY (compte, dossier, cote)
   );
 `);
 
@@ -218,7 +242,7 @@ app.post('/api/inscription', async (req, res) => {
   const id = jetonAleatoire();
   db.prepare('INSERT INTO comptes (id, email, hash, cree_le) VALUES (?, ?, ?, ?)').run(id, email, await hacher(mdp), Date.now());
   ouvrirSession(res, id);
-  res.status(201).json({ compte: { id, email } });
+  res.status(201).json({ compte: { id, email, gestionnaire: estGestionnaire(email) } });
 });
 
 app.post('/api/connexion', async (req, res) => {
@@ -236,7 +260,7 @@ app.post('/api/connexion', async (req, res) => {
   }
   limiteEmail.effacer(email);
   ouvrirSession(res, c.id);
-  res.json({ compte: { id: c.id, email: c.email } });
+  res.json({ compte: { id: c.id, email: c.email, gestionnaire: estGestionnaire(c.email) } });
 });
 
 app.post('/api/deconnexion', (req, res) => {
@@ -247,7 +271,7 @@ app.post('/api/deconnexion', (req, res) => {
 });
 
 app.get('/api/moi', exigerConnexion, (req, res) => {
-  res.json({ compte: { id: req.compte.id, email: req.compte.email } });
+  res.json({ compte: { id: req.compte.id, email: req.compte.email, gestionnaire: estGestionnaire(req.compte.email) } });
 });
 
 app.post('/api/mot-de-passe', exigerConnexion, async (req, res) => {
@@ -311,16 +335,183 @@ app.put('/api/espace/:cle', exigerConnexion, (req, res) => {
   res.json({ ok: true });
 });
 
+// Étapes que le gestionnaire peut faire avancer lui-même (80 % et 100 %)
+const CHAMPS_GESTION = ['statut', 'envoiAssurance', 'paiement', 'majGestion'];
+const lireDossier = (compte, id) => {
+  const l = db.prepare('SELECT valeur FROM dossiers WHERE compte = ? AND id = ?').get(compte, id);
+  return l ? JSON.parse(l.valeur) : null;
+};
+const ecrireDossier = (compte, f) =>
+  db.prepare('INSERT INTO dossiers (compte, id, valeur) VALUES (?, ?, ?) ON CONFLICT(compte, id) DO UPDATE SET valeur = excluded.valeur')
+    .run(compte, f.id, JSON.stringify(f));
+
 app.put('/api/dossiers/:id', exigerConnexion, (req, res) => {
   if (!idDossierValide(req.params.id) || req.body?.id !== req.params.id) return res.status(400).json({ erreur: 'Dossier invalide.' });
-  db.prepare('INSERT INTO dossiers (compte, id, valeur) VALUES (?, ?, ?) ON CONFLICT(compte, id) DO UPDATE SET valeur = excluded.valeur')
-    .run(req.compte.id, req.params.id, JSON.stringify(req.body));
+  const f = req.body;
+  // Si le gestionnaire a fait avancer le dossier depuis la dernière lecture du garage, sa mise à jour l'emporte.
+  const actuel = lireDossier(req.compte.id, f.id);
+  if (actuel?.majGestion && (f.majGestion || 0) < actuel.majGestion) {
+    for (const k of CHAMPS_GESTION) {
+      if (actuel[k] === undefined) delete f[k];
+      else f[k] = actuel[k];
+    }
+  }
+  ecrireDossier(req.compte.id, f);
   res.json({ ok: true });
 });
 
 app.delete('/api/dossiers/:id', exigerConnexion, (req, res) => {
   db.prepare('DELETE FROM dossiers WHERE compte = ? AND id = ?').run(req.compte.id, req.params.id);
+  db.prepare('DELETE FROM messages WHERE compte = ? AND dossier = ?').run(req.compte.id, req.params.id);
+  db.prepare('DELETE FROM lectures WHERE compte = ? AND dossier = ?').run(req.compte.id, req.params.id);
   res.json({ ok: true });
+});
+
+// ---------- Discussion garage ↔ gestionnaire ----------
+const lireFil = (compte, dossier) =>
+  db.prepare('SELECT id, auteur, nom, texte, auto, date FROM messages WHERE compte = ? AND dossier = ? ORDER BY id').all(compte, dossier)
+    .map((m) => ({ ...m, auto: !!m.auto }));
+const marquerLu = (compte, dossier, cote) => {
+  const d = db.prepare('SELECT MAX(id) AS m FROM messages WHERE compte = ? AND dossier = ?').get(compte, dossier).m;
+  if (d) db.prepare('INSERT INTO lectures (compte, dossier, cote, dernier) VALUES (?, ?, ?, ?) ON CONFLICT(compte, dossier, cote) DO UPDATE SET dernier = excluded.dernier')
+    .run(compte, dossier, cote, d);
+};
+// Messages de l'autre côté pas encore lus, par dossier
+const nonLus = (cote, compte) => {
+  const autre = cote === 'garage' ? 'gestion' : 'garage';
+  const lignes = db.prepare(`
+    SELECT m.compte, m.dossier, COUNT(*) AS n FROM messages m
+    LEFT JOIN lectures l ON l.compte = m.compte AND l.dossier = m.dossier AND l.cote = ?
+    WHERE m.auteur = ? AND m.id > COALESCE(l.dernier, 0) ${compte ? 'AND m.compte = ?' : ''}
+    GROUP BY m.compte, m.dossier`).all(...[cote, autre, ...(compte ? [compte] : [])]);
+  return lignes;
+};
+const nomGarage = (compte) => {
+  const l = db.prepare("SELECT valeur FROM espaces WHERE compte = ? AND cle = 'parametres'").get(compte);
+  return (l && JSON.parse(l.valeur).entreprise?.nom) || db.prepare('SELECT email FROM comptes WHERE id = ?').get(compte)?.email || 'Garage';
+};
+const texteValide = (t) => typeof t === 'string' && t.trim().length > 0 && t.length <= MSG_MAX;
+const limiteMessages = limiteur(120, 60 * 60000);
+
+function ajouterMessage(compte, dossier, auteur, nom, texte, auto = false) {
+  const r = db.prepare('INSERT INTO messages (compte, dossier, auteur, nom, texte, auto, date) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(compte, dossier, auteur, nom, texte.trim(), auto ? 1 : 0, Date.now());
+  marquerLu(compte, dossier, auteur); // on a lu ce qu'on vient d'écrire
+  prevenirParEmail(compte, dossier, auteur, texte.trim());
+  return r.lastInsertRowid;
+}
+
+// Email « nouveau message » à l'autre côté, au plus un toutes les 30 minutes par dossier.
+const derniersEmails = new Map();
+function prevenirParEmail(compte, dossier, auteur, texte) {
+  if (!courrier) return;
+  const cle = `${compte}/${dossier}/${auteur}`;
+  if ((derniersEmails.get(cle) || 0) > Date.now() - 30 * 60000) return;
+  derniersEmails.set(cle, Date.now());
+  const a = auteur === 'gestion' ? [db.prepare('SELECT email FROM comptes WHERE id = ?').get(compte)?.email] : [...GESTIONNAIRES];
+  const de = auteur === 'gestion' ? 'votre gestionnaire' : nomGarage(compte);
+  const extrait = texte.length > 300 ? texte.slice(0, 300) + '…' : texte;
+  courrier.sendMail({
+    from: process.env.SMTP_EXPEDITEUR || process.env.SMTP_UTILISATEUR,
+    to: a.filter(Boolean).join(','),
+    subject: `Nouveau message sur le dossier ${dossier}`,
+    text: `Nouveau message de ${de} sur le dossier ${dossier} :\n\n${extrait}\n\nRépondre : ${URL_APP}`,
+  }).catch((e) => console.error('Email de notification impossible :', e.message));
+}
+
+// Côté garage : son propre fil, pour un de ses dossiers
+app.get('/api/messages/:dossier', exigerConnexion, (req, res) => {
+  if (!lireDossier(req.compte.id, req.params.dossier)) return res.status(404).json({ erreur: 'Dossier introuvable.' });
+  const messages = lireFil(req.compte.id, req.params.dossier);
+  marquerLu(req.compte.id, req.params.dossier, 'garage');
+  res.json({ messages });
+});
+
+app.post('/api/messages/:dossier', exigerConnexion, (req, res) => {
+  if (!lireDossier(req.compte.id, req.params.dossier)) return res.status(404).json({ erreur: 'Dossier introuvable.' });
+  if (!texteValide(req.body?.texte)) return res.status(400).json({ erreur: 'Message vide ou trop long.' });
+  if (limiteMessages.bloque(req.compte.id)) return res.status(429).json({ erreur: 'Trop de messages. Patientez un peu.' });
+  limiteMessages.echec(req.compte.id);
+  ajouterMessage(req.compte.id, req.params.dossier, 'garage', nomGarage(req.compte.id), req.body.texte);
+  res.status(201).json({ messages: lireFil(req.compte.id, req.params.dossier) });
+});
+
+// Le garage interroge régulièrement : messages non lus et dossiers avancés par le gestionnaire.
+app.get('/api/notifications', exigerConnexion, (req, res) => {
+  const depuis = Number(req.query.depuis) || 0;
+  const majs = db.prepare('SELECT valeur FROM dossiers WHERE compte = ?').all(req.compte.id)
+    .map((l) => JSON.parse(l.valeur)).filter((f) => (f.majGestion || 0) > depuis);
+  const nl = Object.fromEntries(nonLus('garage', req.compte.id).map((l) => [l.dossier, l.n]));
+  res.json({ nonLus: nl, majs, maintenant: Date.now() });
+});
+
+// ---------- Espace gestionnaire ----------
+const exigerGestion = (req, res, next) =>
+  exigerConnexion(req, res, () => (estGestionnaire(req.compte.email) ? next() : res.status(403).json({ erreur: 'Réservé au gestionnaire.' })));
+const idCompteValide = (id) => typeof id === 'string' && /^[\w-]{10,64}$/.test(id);
+
+app.get('/api/gestion/dossiers', exigerGestion, (req, res) => {
+  const nl = new Map(nonLus('gestion').map((l) => [`${l.compte}/${l.dossier}`, l.n]));
+  const noms = new Map();
+  const derniers = new Map(db.prepare(`
+    SELECT compte, dossier, texte, auteur, date FROM messages WHERE id IN (SELECT MAX(id) FROM messages GROUP BY compte, dossier)`).all()
+    .map((m) => [`${m.compte}/${m.dossier}`, m]));
+  const dossiers = db.prepare('SELECT compte, valeur FROM dossiers').all()
+    .map((l) => ({ compte: l.compte, f: JSON.parse(l.valeur) }))
+    .filter(({ f }) => f.formule === 'complet')
+    .map(({ compte, f }) => {
+      if (!noms.has(compte)) noms.set(compte, nomGarage(compte));
+      const { photos, cession, ...reste } = f; // la liste reste légère
+      return {
+        compte, garage: noms.get(compte), dossier: { ...reste, photos: (photos || []).map(() => ({})), cession: cession ? { date: cession.date } : undefined },
+        nonLus: nl.get(`${compte}/${f.id}`) || 0, dernier: derniers.get(`${compte}/${f.id}`) || null,
+      };
+    });
+  res.json({ dossiers });
+});
+
+const dossierGere = (req, res) => {
+  const { compte, id } = req.params;
+  if (!idCompteValide(compte) || !idDossierValide(id)) { res.status(400).json({ erreur: 'Dossier invalide.' }); return null; }
+  const f = lireDossier(compte, id);
+  if (!f || f.formule !== 'complet') { res.status(404).json({ erreur: 'Dossier introuvable.' }); return null; }
+  return f;
+};
+
+app.get('/api/gestion/dossiers/:compte/:id', exigerGestion, (req, res) => {
+  const f = dossierGere(req, res);
+  if (!f) return;
+  const messages = lireFil(req.params.compte, f.id);
+  marquerLu(req.params.compte, f.id, 'gestion');
+  res.json({ dossier: f, garage: nomGarage(req.params.compte), messages });
+});
+
+const nomGestion = () => process.env.NOM_GESTIONNAIRE || 'Votre gestionnaire';
+
+app.post('/api/gestion/dossiers/:compte/:id/messages', exigerGestion, (req, res) => {
+  const f = dossierGere(req, res);
+  if (!f) return;
+  if (!texteValide(req.body?.texte)) return res.status(400).json({ erreur: 'Message vide ou trop long.' });
+  ajouterMessage(req.params.compte, f.id, 'gestion', nomGestion(), req.body.texte);
+  res.status(201).json({ messages: lireFil(req.params.compte, f.id) });
+});
+
+// Le gestionnaire fait avancer le dossier : envoi à l'assurance (80 %) ou paiement reçu (100 %).
+const ETAPES_GESTION = {
+  envoyee: { statut: 'envoyee', champ: 'envoiAssurance', message: "Dossier envoyé à l'assurance. Avancement : 80 %." },
+  payee: { statut: 'payee', champ: 'paiement', message: "Paiement de l'assurance reçu. Dossier terminé : 100 %." },
+};
+app.post('/api/gestion/dossiers/:compte/:id/etape', exigerGestion, (req, res) => {
+  const f = dossierGere(req, res);
+  if (!f) return;
+  const e = ETAPES_GESTION[req.body?.etape];
+  if (!e) return res.status(400).json({ erreur: 'Étape inconnue.' });
+  if (e.statut === 'payee' && !['envoyee', 'payee'].includes(f.statut)) return res.status(400).json({ erreur: "Le dossier n'a pas encore été envoyé à l'assurance." });
+  const auj = new Date().toISOString().slice(0, 10);
+  const maj = { ...f, statut: e.statut, [e.champ]: f[e.champ] || auj, majGestion: Date.now() };
+  ecrireDossier(req.params.compte, maj);
+  ajouterMessage(req.params.compte, f.id, 'gestion', nomGestion(), e.message, true);
+  res.json({ dossier: maj, messages: lireFil(req.params.compte, f.id) });
 });
 
 // ---------- Scan IA des documents (API Claude, clé ANTHROPIC_API_KEY de l'atelier) ----------

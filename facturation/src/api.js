@@ -36,6 +36,17 @@ export const api = {
   reinitialiser: (jeton, nouveau) => appel('POST', '/api/reinitialiser', { jeton, nouveau }),
   changerMotDePasse: (ancien, nouveau) => appel('POST', '/api/mot-de-passe', { ancien, nouveau }),
   chargerEspace: () => appel('GET', '/api/espace'),
+  // Discussion avec le gestionnaire
+  messages: (dossier) => appel('GET', `/api/messages/${encodeURIComponent(dossier)}`).then((d) => d.messages),
+  envoyerMessage: (dossier, texte) => appel('POST', `/api/messages/${encodeURIComponent(dossier)}`, { texte }).then((d) => d.messages),
+  notifications: (depuis) => appel('GET', `/api/notifications?depuis=${depuis || 0}`),
+  // Espace gestionnaire
+  gestion: {
+    dossiers: () => appel('GET', '/api/gestion/dossiers').then((d) => d.dossiers),
+    dossier: (compte, id) => appel('GET', `/api/gestion/dossiers/${encodeURIComponent(compte)}/${encodeURIComponent(id)}`),
+    envoyer: (compte, id, texte) => appel('POST', `/api/gestion/dossiers/${encodeURIComponent(compte)}/${encodeURIComponent(id)}/messages`, { texte }).then((d) => d.messages),
+    etape: (compte, id, etape) => appel('POST', `/api/gestion/dossiers/${encodeURIComponent(compte)}/${encodeURIComponent(id)}/etape`, { etape }),
+  },
   scanDisponible: () => appel('GET', '/api/scan').then((d) => d.actif),
   // documents : [{ type: 'carteGrise' | 'assurance' | 'controle', file }]
   async scanner(documents, signal) {
