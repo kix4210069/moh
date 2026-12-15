@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Search, Eye, Pencil, Trash2, Plus, FileSignature } from 'lucide-react';
+import { Search, Eye, Pencil, Trash2, Plus, FileSignature, ListChecks } from 'lucide-react';
 import { STATUTS, AUTORISE } from '../data';
+import { BarreAvancement } from './Avancement';
 import { eur, totaux } from '../utils';
 
-export default function InvoiceList({ factures, q, setQ, onNew, onView, onEdit, onDelete, onStatut, onCession }) {
+export default function InvoiceList({ factures, q, setQ, onNew, onView, onEdit, onDelete, onStatut, onCession, onSuivi }) {
   const [filtre, setFiltre] = useState('tous');
   const [aSupprimer, setASupprimer] = useState(null);
 
@@ -55,7 +56,7 @@ export default function InvoiceList({ factures, q, setQ, onNew, onView, onEdit, 
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-sm">
+          <table className="w-full min-w-[900px] text-sm">
             <thead className="text-left text-xs text-stone-500">
               <tr>
                 <th className="p-3 font-medium">N°</th>
@@ -64,6 +65,7 @@ export default function InvoiceList({ factures, q, setQ, onNew, onView, onEdit, 
                 <th className="p-3 font-medium">Véhicule</th>
                 <th className="p-3 font-medium">Assurance</th>
                 <th className="p-3 text-right font-medium">TTC</th>
+                <th className="p-3 font-medium">Avancement</th>
                 <th className="p-3 font-medium">Statut</th>
                 <th className="p-3" />
               </tr>
@@ -87,6 +89,7 @@ export default function InvoiceList({ factures, q, setQ, onNew, onView, onEdit, 
                   </td>
                   <td className="p-3 text-stone-600">{f.assurance.compagnie || '—'}</td>
                   <td className="p-3 text-right font-semibold whitespace-nowrap">{eur(totaux(f).ttc)}</td>
+                  <td className="p-3"><BarreAvancement facture={f} onClick={() => onSuivi(f)} /></td>
                   <td className="p-3">
                     <select
                       value={f.statut}
@@ -111,6 +114,7 @@ export default function InvoiceList({ factures, q, setQ, onNew, onView, onEdit, 
                       ) : (
                         <span title="La cession de créance sera disponible une fois les travaux autorisés" className="cursor-not-allowed opacity-30"><FileSignature size={16} /></span>
                       )}
+                      <button title="Suivi du dossier" onClick={() => onSuivi(f)} className="hover:text-stone-900"><ListChecks size={16} /></button>
                       <button title="Aperçu" onClick={() => onView(f)} className="hover:text-stone-900"><Eye size={16} /></button>
                       <button title="Modifier" onClick={() => onEdit(f)} className="hover:text-stone-900"><Pencil size={16} /></button>
                       <button
@@ -127,7 +131,7 @@ export default function InvoiceList({ factures, q, setQ, onNew, onView, onEdit, 
               ))}
               {!liste.length && (
                 <tr>
-                  <td colSpan={8} className="p-8 text-center text-stone-500">Aucun dossier trouvé.</td>
+                  <td colSpan={9} className="p-8 text-center text-stone-500">Aucun dossier trouvé.</td>
                 </tr>
               )}
             </tbody>

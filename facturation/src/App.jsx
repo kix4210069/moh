@@ -7,6 +7,7 @@ import InvoiceList from './components/InvoiceList';
 import InvoiceForm from './components/InvoiceForm';
 import InvoicePreview from './components/InvoicePreview';
 import CessionCreance from './components/CessionCreance';
+import Suivi from './components/Suivi';
 import Bienvenue from './components/Bienvenue';
 import Connexion from './components/Connexion';
 import { ouvrirEspace, chargerEspace, creerSynchro } from './espace';
@@ -245,11 +246,13 @@ export default function App() {
     }
   }, [factures, mode]);
 
-  const onglet = ['form', 'apercu', 'cession'].includes(vue.type) ? 'factures' : vue.type;
+  const onglet = ['form', 'apercu', 'cession', 'suivi'].includes(vue.type) ? 'factures' : vue.type;
+  const majDossier = (maj) => setFactures((all) => all.map((x) => (x.id === maj.id ? maj : x)));
+  const dossierSuivi = vue.type === 'suivi' ? factures.find((x) => x.id === vue.id) : null;
   const signerCession = (cession) => {
     const maj = { ...vue.facture, cession: cession || undefined };
     setFactures((all) => all.map((x) => (x.id === maj.id ? maj : x)));
-    setVue({ type: 'cession', facture: maj });
+    setVue({ ...vue, type: 'cession', facture: maj });
   };
   const aller = (k) => {
     setVue({ type: k });
@@ -385,7 +388,7 @@ export default function App() {
 
           <AnimatePresence mode="wait">
             <motion.div
-              key={vue.type + (vue.facture?.id || '')}
+              key={vue.type + (vue.facture?.id || vue.id || '')}
               className="flex flex-1 flex-col"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
@@ -404,6 +407,7 @@ export default function App() {
                   onView={(f) => setVue({ type: 'apercu', facture: f })}
                   onEdit={(f) => setVue({ type: 'form', facture: f })}
                   onCession={(f) => setVue({ type: 'cession', facture: f })}
+                  onSuivi={(f) => setVue({ type: 'suivi', id: f.id })}
                   onDelete={(id) => setFactures((all) => all.filter((f) => f.id !== id))}
                   onStatut={(id, statut) => setFactures((all) => all.map((f) => (f.id === id ? { ...f, statut } : f)))}
                 />
@@ -413,7 +417,16 @@ export default function App() {
               )}
               {vue.type === 'apercu' && <InvoicePreview facture={vue.facture} entreprise={parametres.entreprise} logo={parametres.logo} onBack={() => setVue({ type: 'factures' })} />}
               {vue.type === 'cession' && (
-                <CessionCreance facture={vue.facture} entreprise={parametres.entreprise} logo={parametres.logo} onSigner={signerCession} onBack={() => setVue({ type: 'factures' })} />
+                <CessionCreance facture={vue.facture} entreprise={parametres.entreprise} logo={parametres.logo} onSigner={signerCession} onBack={() => setVue(vue.retour === 'suivi' ? { type: 'suivi', id: vue.facture.id } : { type: 'factures' })} />
+              )}
+              {vue.type === 'suivi' && dossierSuivi && (
+                <Suivi
+                  facture={dossierSuivi}
+                  onMaj={majDossier}
+                  onBack={() => setVue({ type: 'factures' })}
+                  onModifier={() => setVue({ type: 'form', facture: dossierSuivi })}
+                  onCession={() => setVue({ type: 'cession', facture: dossierSuivi, retour: 'suivi' })}
+                />
               )}
               {vue.type === 'jetons' && (
                 <Jetons portefeuille={portefeuille} onAcheter={(formule, qte, montant) => mouvement(formule, qte, { type: 'achat', montant })} />

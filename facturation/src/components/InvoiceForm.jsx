@@ -49,6 +49,8 @@ export default function InvoiceForm({ initial, numero, soldes = {}, onSave, onCa
         vehicule: { ...p.vehicule, ...pris({ immat, marque: cg.marque, modele: cg.modele, vin: cg.vin, dateMec: cg.dateMec, km: ct.km }) },
         assurance: { ...p.assurance, ...pris({ compagnie: as.compagnie, police: as.police, fin: as.fin }) },
         controle: { ...p.controle, ...pris({ date: ct.date, echeance: ct.echeance, resultat: ct.resultat }) },
+        // Les documents scannés comptent comme déposés (avancement 20 %).
+        documents: { ...p.documents, ...Object.fromEntries(Object.keys(r).map((t) => [t, p.documents?.[t] || isoLocal(new Date())])) },
       };
     });
   const set = (section, key) => (e) =>
