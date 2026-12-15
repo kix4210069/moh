@@ -16,6 +16,7 @@ import Parametres from './components/Parametres';
 import Jetons from './components/Jetons';
 import { THEME_DEFAUT, appliquerTheme } from './theme';
 import { CATALOGUE, ENTREPRISE, genererDemo } from './data';
+import { genererEssais } from './essais';
 import { eur, prochainNumero } from './utils';
 
 const KEY = 'factures-bris-de-glace';
@@ -408,6 +409,8 @@ export default function App() {
                   onEdit={(f) => setVue({ type: 'form', facture: f })}
                   onCession={(f) => setVue({ type: 'cession', facture: f })}
                   onSuivi={(f) => setVue({ type: 'suivi', id: f.id })}
+                  onEssais={() => setFactures((all) => [...all, ...genererEssais(all)])}
+                  onRetirerEssais={() => setFactures((all) => all.filter((f) => !f.essai))}
                   onDelete={(id) => setFactures((all) => all.filter((f) => f.id !== id))}
                   onStatut={(id, statut) => setFactures((all) => all.map((f) => (f.id === id ? { ...f, statut } : f)))}
                 />

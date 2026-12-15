@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Search, Eye, Pencil, Trash2, Plus, FileSignature, ListChecks } from 'lucide-react';
+import { Search, Eye, Pencil, Trash2, Plus, FileSignature, ListChecks, FlaskConical, X } from 'lucide-react';
 import { STATUTS, AUTORISE } from '../data';
 import { BarreAvancement } from './Avancement';
 import { eur, totaux } from '../utils';
 
-export default function InvoiceList({ factures, q, setQ, onNew, onView, onEdit, onDelete, onStatut, onCession, onSuivi }) {
+export default function InvoiceList({ factures, q, setQ, onNew, onView, onEdit, onDelete, onStatut, onCession, onSuivi, onEssais, onRetirerEssais }) {
   const [filtre, setFiltre] = useState('tous');
   const [aSupprimer, setASupprimer] = useState(null);
 
@@ -31,9 +31,20 @@ export default function InvoiceList({ factures, q, setQ, onNew, onView, onEdit, 
           <h1 className="text-3xl font-semibold tracking-tight">Mes dossiers</h1>
           <p className="text-sm text-stone-500">{liste.length} sur {factures.length} dossiers affichés</p>
         </div>
-        <button onClick={onNew} className="btn btn-primary">
-          <Plus size={16} /> Nouvelle facture
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {onEssais && (factures.some((f) => f.essai) ? (
+            <button onClick={onRetirerEssais} className="btn btn-ghost" title="Supprime uniquement les dossiers marqués « Essai »">
+              <X size={16} /> Retirer les dossiers d'essai
+            </button>
+          ) : (
+            <button onClick={onEssais} className="btn btn-ghost" title="Ajoute 5 dossiers fictifs, un à chaque étape : 0, 20, 50, 80 et 100 %">
+              <FlaskConical size={16} /> Ajouter des dossiers d'essai
+            </button>
+          ))}
+          <button onClick={onNew} className="btn btn-primary">
+            <Plus size={16} /> Nouvelle facture
+          </button>
+        </div>
       </div>
 
       <div className="glass-soft rounded-2xl p-4">
@@ -80,6 +91,7 @@ export default function InvoiceList({ factures, q, setQ, onNew, onView, onEdit, 
                         {f.formule === 'complet' ? 'Dossier' : 'Simple'}
                       </span>
                     )}
+                    {f.essai && <span className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">Essai</span>}
                   </td>
                   <td className="p-3 whitespace-nowrap text-stone-600">{new Date(f.date + 'T12:00').toLocaleDateString('fr-FR')}</td>
                   <td className="p-3">{f.client.nom}</td>
