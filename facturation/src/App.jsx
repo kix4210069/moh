@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import { Search, Bell, Triangle, Settings, Coins, LayoutDashboard, FolderOpen, BookOpen, Menu as MenuIcon, X, Plus, Loader2, LogOut, Inbox, CalendarDays } from 'lucide-react';
 import Agenda from './components/Agenda';
+import { IconeMenu, ICONES_MENU } from './components/IconesMenu';
 import { rdvEssais, depuisDossier } from './agenda';
 import Gestion from './components/Gestion';
 import { nonLusLocal } from './discussion';
@@ -98,6 +99,43 @@ function Logo({ parametres }) {
 }
 
 // Menu latéral (fixe sur ordinateur, tiroir sur téléphone)
+function EntreeMenu({ k, i, label, Icon, actif, badge, id, onClick }) {
+  const [survol, setSurvol] = useState(false);
+  return (
+    <motion.button
+      onClick={onClick}
+      onHoverStart={() => setSurvol(true)}
+      onHoverEnd={() => setSurvol(false)}
+      onFocus={() => setSurvol(true)}
+      onBlur={() => setSurvol(false)}
+      initial={{ opacity: 0, x: -14 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ delay: 0.05 + i * 0.05, type: 'spring', stiffness: 260, damping: 24 }}
+      className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors ${
+        actif ? 'text-(--accent-ink)' : 'text-stone-600 hover:bg-white/70 hover:text-stone-900'
+      }`}
+    >
+      {actif && (
+        <motion.span
+          layoutId={`menu-actif-${id}`}
+          className="absolute inset-0 rounded-xl bg-(--accent) shadow-[0_8px_20px_-8px_var(--accent)]"
+          transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+        />
+      )}
+      <span className={`relative grid h-7 w-7 place-items-center rounded-lg transition-colors ${actif ? 'bg-white/20' : 'bg-white/60 text-(--accent-text) group-hover:bg-(--accent)/10'}`}>
+        {ICONES_MENU[k] ? <IconeMenu cle={k} actif={actif} survol={survol} /> : <Icon size={18} />}
+      </span>
+      <motion.span className="relative flex-1" animate={{ x: survol && !actif ? 3 : 0 }} transition={{ type: 'spring', stiffness: 400, damping: 25 }}>
+        {label}
+      </motion.span>
+      {badge > 0 && (
+        <motion.span key={badge} initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 15 }}
+          className="relative min-w-5 rounded-full bg-red-500 px-1.5 text-center text-[11px] font-bold text-white" title="Messages non lus">{badge}</motion.span>
+      )}
+    </motion.button>
+  );
+}
+
 function MenuLateral({ id, onglet, aller, parametres, portefeuille, nouvelle, onglets = ONGLETS, badges = {} }) {
   return (
     <div className="flex h-full flex-col gap-6 p-5">
@@ -109,27 +147,8 @@ function MenuLateral({ id, onglet, aller, parametres, portefeuille, nouvelle, on
 
       <nav className="flex flex-col gap-1">
         <p className="mb-1 px-3 text-[11px] font-medium tracking-wide text-stone-400">Menu</p>
-        {onglets.map(([k, label, Icon]) => (
-          <button
-            key={k}
-            onClick={() => aller(k)}
-            className={`relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition ${
-              onglet === k ? 'text-(--accent-ink)' : 'text-stone-600 hover:bg-white/70 hover:text-stone-900'
-            }`}
-          >
-            {onglet === k && (
-              <motion.span
-                layoutId={`menu-actif-${id}`}
-                className="absolute inset-0 rounded-xl bg-(--accent) shadow-[0_8px_20px_-8px_var(--accent)]"
-                transition={{ type: 'spring', stiffness: 400, damping: 32 }}
-              />
-            )}
-            <Icon size={18} className="relative" />
-            <span className="relative flex-1">{label}</span>
-            {badges[k] > 0 && (
-              <span className="relative min-w-5 rounded-full bg-red-500 px-1.5 text-center text-[11px] font-bold text-white" title="Messages non lus">{badges[k]}</span>
-            )}
-          </button>
+        {onglets.map(([k, label, Icon], i) => (
+          <EntreeMenu key={k} k={k} i={i} label={label} Icon={Icon} actif={onglet === k} badge={badges[k]} id={id} onClick={() => aller(k)} />
         ))}
       </nav>
 
