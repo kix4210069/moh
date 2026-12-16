@@ -447,7 +447,7 @@ app.put('/api/espace/:cle', exigerConnexion, (req, res) => {
 });
 
 // Étapes que le gestionnaire peut faire avancer lui-même (80 % et 100 %)
-const CHAMPS_GESTION = ['statut', 'envoiAssurance', 'paiement', 'majGestion'];
+const CHAMPS_GESTION = ['statut', 'envoiAssurance', 'paiement', 'majGestion', 'etapeForcee'];
 const lireDossier = (compte, id) => {
   const l = db.prepare('SELECT valeur FROM dossiers WHERE compte = ? AND id = ?').get(compte, id);
   return l ? JSON.parse(l.valeur) : null;
@@ -857,25 +857,34 @@ app.post('/api/gestion/dossiers/:compte/:id/messages', exigerGestion, (req, res)
 });
 
 // Le gestionnaire fait avancer le dossier : envoi à l'assurance (80 %) ou paiement reçu (100 %).
-const ETAPES_GESTION = {
-  envoyee: { statut: 'envoyee', champ: 'envoiAssurance', message: "Dossier envoyé à l'assurance. Avancement : 80 %." },
-  payee: { statut: 'payee', champ: 'paiement', message: "Paiement de l'assurance reçu. Dossier terminé : 100 %." },
-};
+// Le gestionnaire a la main sur l'état du dossier : 0, 20, 50, 80 ou 100 %, ou retour au calcul automatique.
+const LIBELLES_PALIERS = { 0: 'Dossier ouvert', 20: 'Documents déposés', 50: 'Cession signée et photos', 80: "Envoyé à l'assurance", 100: "Paiement de l'assurance reçu, dossier terminé" };
+function appliquerEtape(f, etape) {
+  const auj = new Date().toISOString().slice(0, 10);
+  const pct = { envoyee: 80, payee: 100 }[etape] ?? (etape === 'auto' ? null : Number(etape));
+  if (pct !== null && !(pct in LIBELLES_PALIERS)) return null;
+  const maj = { ...f, majGestion: Date.now() };
+  if (pct === null) {
+    delete maj.etapeForcee;
+    return { maj, message: "État du dossier recalculé automatiquement d'après les pièces déposées." };
+  }
+  maj.etapeForcee = pct;
+  if (pct === 100) Object.assign(maj, { statut: 'payee', envoiAssurance: f.envoiAssurance || auj, paiement: f.paiement || auj });
+  else if (pct === 80) { Object.assign(maj, { statut: 'envoyee', envoiAssurance: f.envoiAssurance || auj }); delete maj.paiement; }
+  else { maj.statut = f.cession ? 'autorise' : 'brouillon'; delete maj.envoiAssurance; delete maj.paiement; }
+  return { maj, message: `${LIBELLES_PALIERS[pct]}. Avancement : ${pct} %.` };
+}
 app.post('/api/gestion/dossiers/:compte/:id/etape', exigerGestion, (req, res) => {
   const f = dossierGere(req, res);
   if (!f) return;
-  const e = ETAPES_GESTION[req.body?.etape];
-  if (!e) return res.status(400).json({ erreur: 'Étape inconnue.' });
   if (f.formule !== 'complet') return res.status(400).json({ erreur: 'Dossier simple : le garage gère lui-même la déclaration.' });
-  if (e.statut === 'payee' && !['envoyee', 'payee'].includes(f.statut)) return res.status(400).json({ erreur: "Le dossier n'a pas encore été envoyé à l'assurance." });
-  const auj = new Date().toISOString().slice(0, 10);
-  const maj = { ...f, statut: e.statut, [e.champ]: f[e.champ] || auj, majGestion: Date.now() };
-  ecrireDossier(req.params.compte, maj);
-  ajouterMessage(req.params.compte, f.id, 'gestion', nomGestion(), e.message, true);
-  res.json({ dossier: maj, messages: lireFil(req.params.compte, f.id) });
+  const r = appliquerEtape(f, String(req.body?.etape ?? ''));
+  if (!r) return res.status(400).json({ erreur: 'Étape inconnue.' });
+  ecrireDossier(req.params.compte, r.maj);
+  ajouterMessage(req.params.compte, f.id, 'gestion', nomGestion(), r.message, true);
+  res.json({ dossier: r.maj, messages: lireFil(req.params.compte, f.id) });
 });
 
-// Email aux gestionnaires à chaque nouveau dossier complet
 function prevenirNouveauDossier(compte, f) {
   if (!courrier || !GESTIONNAIRES.size) return;
   courrier.sendMail({

@@ -381,7 +381,7 @@ export default function App() {
           const majs = new Map(n.majs.map((d) => [d.id, d]));
           setFactures((all) => all.map((x) => {
             const d = majs.get(x.id);
-            return d ? { ...x, statut: d.statut, envoiAssurance: d.envoiAssurance, paiement: d.paiement, majGestion: d.majGestion } : x;
+            return d ? { ...x, statut: d.statut, envoiAssurance: d.envoiAssurance, paiement: d.paiement, majGestion: d.majGestion, etapeForcee: d.etapeForcee } : x;
           }));
         }
         depuisGestion.current = n.maintenant;

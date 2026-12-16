@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Search, Inbox, Send, Banknote, Loader2, Check, FileSignature, Camera, FolderInput, Building2, Receipt, FolderOpen, Ban, Gift, Euro, Users } from 'lucide-react';
+import { Search, Inbox, Send, Banknote, Loader2, Check, FileSignature, Camera, FolderInput, Building2, Receipt, FolderOpen, Ban, Gift, Euro, Users, SlidersHorizontal } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { FORMULES_JETON } from '../data';
 import Discussion from './Discussion';
 import { BarreAvancement, FriseAvancement } from './Avancement';
 import { DOCS } from '../documents';
-import { avancement } from '../avancement';
+import { avancement, PALIERS } from '../avancement';
+
+const NOMS_PALIERS = { 0: 'Ouvert', 20: 'Documents', 50: 'Cession + photos', 80: 'Envoyé assurance', 100: 'Payé' };
 import { suggestionsGestion } from '../discussion';
 import { api, SERVEUR } from '../api';
 import { gestionDemo } from '../gestionDemo';
@@ -16,6 +18,10 @@ const G = SERVEUR ? api.gestion : gestionDemo;
 
 const dateFr = (iso) => (iso ? new Date(iso.length === 10 ? iso + 'T12:00' : iso).toLocaleDateString('fr-FR') : '');
 const cleDe = (d) => `${d.compte}/${d.dossier.id}`;
+// À relancer : dossier pas terminé et sans nouvelle depuis 7 jours
+const JOURS_RELANCE = 7;
+const derniereActivite = (d) => Math.max(d.dernier?.date || 0, d.dossier.majGestion || 0, new Date(d.dossier.date).getTime() || 0);
+const aRelancer = (d) => d.dossier.formule !== 'simple' && avancement(d.dossier).pct < 100 && Date.now() - derniereActivite(d) > JOURS_RELANCE * 864e5;
 
 // Liste des dossiers de tous les garages, et la discussion avec chacun.
 function DossiersGestion() {
@@ -23,6 +29,7 @@ function DossiersGestion() {
   const [erreur, setErreur] = useState('');
   const [q, setQ] = useState('');
   const [filtre, setFiltre] = useState('tous');
+  const [garage, setGarage] = useState('');
   const [choisi, setChoisi] = useState(null); // clé compte/id
 
   const chargerListe = () =>
@@ -41,6 +48,8 @@ function DossiersGestion() {
     return liste
       .filter((d) => {
         const pct = avancement(d.dossier).pct;
+        if (garage && d.compte !== garage) return false;
+        if (filtre === 'relancer') return aRelancer(d);
         if (filtre === 'nonlus') return d.nonLus > 0;
         if (filtre === 'nouveaux') return d.nouveau;
         if (filtre === 'complets') return d.dossier.formule !== 'simple';
@@ -52,7 +61,8 @@ function DossiersGestion() {
       .filter((d) => [d.garage, d.dossier.id, d.dossier.client?.nom, d.dossier.vehicule?.immat, d.dossier.assurance?.compagnie].join(' ').toLowerCase().includes(q.toLowerCase()))
       // non lus d'abord, puis activité la plus récente
       .sort((a, b) => (b.nonLus > 0) - (a.nonLus > 0) || b.nouveau - a.nouveau || (b.dernier?.date || 0) - (a.dernier?.date || 0) || b.dossier.date.localeCompare(a.dossier.date));
-  }, [liste, q, filtre]);
+  }, [liste, q, filtre, garage]);
+  const garages = useMemo(() => [...new Map((liste || []).map((d) => [d.compte, d.garage])).entries()].sort((a, b) => a[1].localeCompare(b[1])), [liste]);
 
   const totalNonLus = (liste || []).reduce((a, d) => a + d.nonLus, 0);
 
@@ -68,8 +78,12 @@ function DossiersGestion() {
             <Search size={16} className="absolute top-1/2 left-3 -translate-y-1/2 text-stone-500" />
             <input className="input pl-9" placeholder="Garage, n°, client, immatriculation…" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
+          <select className="input mb-3" value={garage} onChange={(e) => setGarage(e.target.value)} aria-label="Filtrer par garage">
+            <option value="">Tous les garages ({garages.length})</option>
+            {garages.map(([id, nom]) => <option key={id} value={id}>{nom}</option>)}
+          </select>
           <div className="mb-3 flex flex-wrap gap-1.5 text-xs">
-            {[['tous', 'Tous'], ['nouveaux', 'Nouveaux'], ['nonlus', 'Non lus'], ['complets', 'Complets'], ['simples', 'Simples'], ['encours', 'En cours'], ['termines', 'Terminés']].map(([k, l]) => (
+            {[['tous', 'Tous'], ['nouveaux', 'Nouveaux'], ['nonlus', 'Non lus'], ['relancer', 'À relancer'], ['complets', 'Complets'], ['simples', 'Simples'], ['encours', 'En cours'], ['termines', 'Terminés']].map(([k, l]) => (
               <button key={k} onClick={() => setFiltre(k)} className={`rounded-full px-3 py-1 font-medium transition ${filtre === k ? 'bg-(--accent) text-(--accent-ink)' : 'bg-stone-900/5 text-stone-600 hover:text-stone-900'}`}>{l}</button>
             ))}
           </div>
@@ -87,6 +101,7 @@ function DossiersGestion() {
                     {d.nouveau && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-800">Nouveau</span>}
                     {d.dossier.formule === 'simple' && <span className="rounded-full bg-stone-900/5 px-2 py-0.5 text-[10px] font-semibold text-stone-600">Simple</span>}
                     {d.dossier.essai && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">Essai</span>}
+                    {aRelancer(d) && <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-800">À relancer</span>}
                     {d.nonLus > 0 && <span className="rounded-full bg-red-500 px-1.5 text-[11px] font-bold text-white">{d.nonLus}</span>}
                   </div>
                   <p className="truncate text-xs text-stone-500">{d.dossier.id} · {d.dossier.client?.nom} · {d.dossier.vehicule?.immat}</p>
@@ -144,7 +159,7 @@ function DossierGere({ cle, onChange }) {
   }
 
   const f = data.dossier;
-  const { etapes } = avancement(f);
+  const { etapes, pct, force } = avancement(f);
   const fait = Object.fromEntries(etapes.map((e) => [e.cle, e.fait]));
   const docs = f.documents || {};
 
@@ -194,22 +209,21 @@ function DossierGere({ cle, onChange }) {
         {f.formule === 'simple' ? (
           <p className="mt-5 border-t border-stone-200/70 pt-4 text-sm text-stone-500">Facture simple : le garage fait lui-même la déclaration à l'assurance.</p>
         ) : (
-        <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-stone-200/70 pt-4">
-          {fait.envoi ? (
-            <span className="flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-sm text-emerald-800"><Check size={14} /> Envoyé à l'assurance{f.envoiAssurance ? ` le ${dateFr(f.envoiAssurance)}` : ''}</span>
-          ) : (
-            <button onClick={() => etape('envoyee')} disabled={!!action} className="btn btn-primary">
-              {action === 'envoyee' ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Envoyé à l'assurance (80 %)
-            </button>
-          )}
-          {fait.paiement ? (
-            <span className="flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-sm text-emerald-800"><Check size={14} /> Paiement reçu{f.paiement ? ` le ${dateFr(f.paiement)}` : ''}</span>
-          ) : (
-            <button onClick={() => etape('payee')} disabled={!!action || !fait.envoi} className="btn btn-ghost disabled:cursor-not-allowed disabled:opacity-40">
-              {action === 'payee' ? <Loader2 size={16} className="animate-spin" /> : <Banknote size={16} />} Paiement reçu (100 %)
-            </button>
-          )}
-          <span className="text-xs text-stone-500">Le garage est prévenu automatiquement dans la discussion.</span>
+        <div className="mt-5 border-t border-stone-200/70 pt-4">
+          <p className="mb-2 flex items-center gap-2 text-sm font-semibold"><SlidersHorizontal size={15} /> Changer l'état du dossier</p>
+          <div className="flex flex-wrap gap-1.5">
+            {PALIERS.map((p) => (
+              <button key={p} onClick={() => etape(String(p))} disabled={!!action || pct === p}
+                className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium transition ${pct === p ? 'bg-(--accent) text-(--accent-ink) shadow-sm' : 'bg-white/70 text-stone-700 hover:bg-white'}`}>
+                {action === String(p) ? <Loader2 size={14} className="animate-spin" /> : pct === p && <Check size={14} />}
+                {p} % <span className="text-xs font-normal opacity-75">{NOMS_PALIERS[p]}</span>
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-stone-500">
+            Le garage est prévenu automatiquement dans la discussion.
+            {force && <button onClick={() => etape('auto')} disabled={!!action} className="font-medium text-(--accent-text) underline">Revenir au calcul automatique (d'après les pièces)</button>}
+          </p>
         </div>
         )}
         {erreur && <p className="mt-2 text-sm text-red-700">{erreur}</p>}

@@ -4,6 +4,7 @@ import { genererEssais } from './essais';
 import { PACKS, prixPack } from './data';
 
 const MIN = 60e3, H = 3600e3, J = 864e5;
+const LIBELLES = { 0: 'Dossier ouvert', 20: 'Documents déposés', 50: 'Cession signée et photos', 80: "Envoyé à l'assurance", 100: "Paiement de l'assurance reçu, dossier terminé" };
 let etat = null;
 
 function initialiser() {
@@ -20,7 +21,8 @@ function initialiser() {
   const proprietaires = [0, 1, 0, 2, 1]; // à quel garage appartient chaque dossier
   const dossiers = modeles.map((m, i) => {
     const { messages: _m, lu: _l, essai: _e, ...f } = m;
-    return { compte: garages[proprietaires[i]].id, f: { ...f, id: `F-2026-0${41 + i}` }, vu: i >= 2, messages: [] };
+    const date = new Date(t - [0, 0, 2, 16, 25][i] * J).toISOString().slice(0, 10); // le 4e attend l'assurance depuis longtemps : à relancer
+    return { compte: garages[proprietaires[i]].id, f: { ...f, id: `F-2026-0${41 + i}`, date }, vu: i >= 2, messages: [] };
   });
   const msg = (d, auteur, texte, ilYa, auto = false) =>
     d.messages.push({ id: (t - ilYa) * 1000 + d.messages.length, auteur, nom: auteur === 'gestion' ? 'Lime Pare-Brise' : garages.find((g) => g.id === d.compte).nom, texte, auto, date: t - ilYa, lu: auteur === 'gestion' || ilYa > 2 * H });
@@ -28,8 +30,8 @@ function initialiser() {
   msg(dossiers[1], 'garage', 'Bonjour, documents envoyés. Le client souhaite une pose jeudi, c’est possible ?', 50 * MIN);
   msg(dossiers[2], 'gestion', 'Dossier complet (50 %), nous l’envoyons à l’assurance aujourd’hui.', 26 * H);
   msg(dossiers[2], 'garage', 'Parfait merci !', 25 * H);
-  msg(dossiers[3], 'gestion', "Dossier envoyé à l'assurance. Avancement : 80 %.", 3 * J, true);
-  msg(dossiers[3], 'garage', 'Vous avez un délai de réponse de l’assurance ?', 90 * MIN);
+  msg(dossiers[3], 'gestion', "Dossier envoyé à l'assurance. Avancement : 80 %.", 12 * J, true);
+  msg(dossiers[3], 'garage', 'Vous avez un délai de réponse de l’assurance ?', 9 * J);
   msg(dossiers[4], 'gestion', "Paiement de l'assurance reçu. Dossier terminé : 100 %.", 2 * J, true);
 
   const ventes = [];
@@ -77,10 +79,20 @@ export const gestionDemo = {
   etape: (compte, id, e) => {
     const d = trouver(compte, id);
     const auj = new Date().toISOString().slice(0, 10);
-    const conf = { envoyee: ['envoiAssurance', "Dossier envoyé à l'assurance. Avancement : 80 %."], payee: ['paiement', "Paiement de l'assurance reçu. Dossier terminé : 100 %."] }[e];
-    if (!conf) return Promise.reject(new Error('Étape inconnue.'));
-    d.f = { ...d.f, statut: e, [conf[0]]: d.f[conf[0]] || auj, majGestion: Date.now() };
-    d.messages.push({ id: Date.now() * 1000, auteur: 'gestion', nom: 'Lime Pare-Brise', texte: conf[1], auto: true, date: Date.now(), lu: true });
+    const pct = { envoyee: 80, payee: 100 }[e] ?? (e === 'auto' ? null : Number(e));
+    if (pct !== null && !(pct in LIBELLES)) return Promise.reject(new Error('Étape inconnue.'));
+    const f = { ...d.f, majGestion: Date.now() };
+    let texte = "État du dossier recalculé automatiquement d'après les pièces déposées.";
+    if (pct === null) delete f.etapeForcee;
+    else {
+      f.etapeForcee = pct;
+      texte = `${LIBELLES[pct]}. Avancement : ${pct} %.`;
+      if (pct === 100) Object.assign(f, { statut: 'payee', envoiAssurance: f.envoiAssurance || auj, paiement: f.paiement || auj });
+      else if (pct === 80) { Object.assign(f, { statut: 'envoyee', envoiAssurance: f.envoiAssurance || auj }); delete f.paiement; }
+      else { f.statut = f.cession ? 'autorise' : 'brouillon'; delete f.envoiAssurance; delete f.paiement; }
+    }
+    d.f = f;
+    d.messages.push({ id: Date.now() * 1000, auteur: 'gestion', nom: 'Lime Pare-Brise', texte, auto: true, date: Date.now(), lu: true });
     return attendre({ dossier: d.f, messages: fil(d) });
   },
   garages: () => attendre(lire().garages.map((g) => {

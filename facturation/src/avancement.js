@@ -13,6 +13,8 @@ export const ETAPES = [
   { pct: 100, cle: 'paiement', label: "Paiement de l'assurance reçu", court: 'Payé' },
 ];
 
+export const PALIERS = [0, 20, 50, 80, 100];
+
 export function avancement(f) {
   const docs = f.documents || {};
   const fait = {
@@ -21,6 +23,11 @@ export function avancement(f) {
     envoi: f.statut === 'envoyee' || f.statut === 'payee',
     paiement: f.statut === 'payee',
   };
+  // Le gestionnaire peut fixer lui-même l'état du dossier (0, 20, 50, 80 ou 100 %).
+  if (PALIERS.includes(f.etapeForcee)) {
+    const etapes = ETAPES.map((e) => ({ ...e, fait: e.pct <= f.etapeForcee }));
+    return { pct: f.etapeForcee, etapes, manque: [], prochaine: etapes.find((e) => !e.fait), force: true };
+  }
   const etapes = ETAPES.map((e) => ({ ...e, fait: fait[e.cle] }));
   // On avance étape par étape : le pourcentage est celui de la dernière étape franchie sans trou.
   let pct = 0;
