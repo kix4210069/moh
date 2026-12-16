@@ -53,7 +53,9 @@ Dans **Environment** (ou **Advanced → Add Environment Variable**) :
 | `BASE_DONNEES` | `/var/data/facturation.sqlite` |
 | `URL_APP` | l'adresse publique, par ex. `https://facturation.onrender.com` (ou votre domaine) |
 | `ANTHROPIC_API_KEY` | votre clé API Claude (scan des documents) — facultatif |
-| `GESTIONNAIRES` | votre email de connexion (plusieurs : séparés par des virgules). Ces comptes ont l'onglet **Gestion** : dossiers complets de tous les garages + discussion |
+| `GESTIONNAIRES` | les emails de votre équipe (séparés par des virgules). Ces comptes ont l'**espace interne** : Dossiers reçus (tous les garages), Garages, Ventes, Agenda |
+| `ADMIN_MOT_DE_PASSE` | mot de passe de départ des comptes de l'équipe (12 caractères min.), créés automatiquement au démarrage. Changez-le ensuite dans Paramètres |
+| `JETONS_OFFERTS` | jetons offerts aux nouveaux garages, ex. `simple:2,complet:1` — facultatif |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | connexion Google Agenda (voir ci-dessous) — facultatif |
 | `NOM_GESTIONNAIRE` | nom affiché aux garages sur vos messages, ex. `Lime Pare-Brise` |
 | `SMTP_HOTE`, `SMTP_PORT`, `SMTP_UTILISATEUR`, `SMTP_MOT_DE_PASSE`, `SMTP_EXPEDITEUR` | votre service d'emails — facultatif |

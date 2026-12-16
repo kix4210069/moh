@@ -14,7 +14,8 @@ import Database from 'better-sqlite3';
 import nodemailer from 'nodemailer';
 import Anthropic from '@anthropic-ai/sdk';
 import { DOCS, consigne } from '../src/documents.js';
-import { randomBytes, scrypt as scryptCb, timingSafeEqual, createHash, createCipheriv, createDecipheriv } from 'node:crypto';
+import { FORMULES_JETON, PACKS, TVA, prixPack } from '../src/data.js';
+import { randomBytes, scrypt as scryptCb, timingSafeEqual, createHash, createHmac, createCipheriv, createDecipheriv } from 'node:crypto';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -68,6 +69,22 @@ db.exec(`
     valeur TEXT NOT NULL,
     PRIMARY KEY (compte, id)
   );
+  -- Achats de jetons payés (Stripe) : une ligne par paiement, jamais crédité deux fois
+  CREATE TABLE IF NOT EXISTS paiements (
+    session TEXT PRIMARY KEY,
+    compte TEXT NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
+    formule TEXT NOT NULL,
+    qte INTEGER NOT NULL,
+    montant_ht REAL NOT NULL,
+    montant_ttc REAL NOT NULL,
+    date INTEGER NOT NULL
+  );
+  -- Dossiers déjà ouverts par le gestionnaire (badge « Nouveau »)
+  CREATE TABLE IF NOT EXISTS dossiers_vus (
+    compte TEXT NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
+    dossier TEXT NOT NULL,
+    PRIMARY KEY (compte, dossier)
+  );
   -- Agenda : poses et rendez-vous clients du garage
   CREATE TABLE IF NOT EXISTS rdv (
     compte TEXT NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
@@ -115,6 +132,11 @@ db.exec(`
   );
 `);
 
+// Colonne ajoutée après coup : compte suspendu par le gestionnaire
+if (!db.prepare('PRAGMA table_info(comptes)').all().some((c) => c.name === 'bloque')) {
+  db.exec('ALTER TABLE comptes ADD COLUMN bloque INTEGER NOT NULL DEFAULT 0');
+}
+
 // ---------- Outils de sécurité ----------
 const empreinte = (s) => createHash('sha256').update(s).digest('hex');
 const jetonAleatoire = () => randomBytes(32).toString('base64url');
@@ -134,6 +156,18 @@ async function verifier(mdp, stocke) {
 }
 // Hachage fictif pour que « email inconnu » et « mauvais mot de passe » prennent le même temps.
 const HASH_LEURRE = await hacher(randomBytes(16).toString('hex'));
+
+// Compte(s) gestionnaire créé(s) au démarrage avec ADMIN_MOT_DE_PASSE : personne d'autre ne peut s'inscrire avec ces adresses.
+for (const email of GESTIONNAIRES) {
+  if (db.prepare('SELECT 1 FROM comptes WHERE email = ?').get(email)) continue;
+  const mdp = process.env.ADMIN_MOT_DE_PASSE || '';
+  if (mdp.length < MDP_MIN) {
+    console.warn(`[gestion] compte ${email} absent : définissez ADMIN_MOT_DE_PASSE (au moins ${MDP_MIN} caractères) pour le créer.`);
+    continue;
+  }
+  db.prepare('INSERT INTO comptes (id, email, hash, cree_le) VALUES (?, ?, ?, ?)').run(jetonAleatoire(), email, await hacher(mdp), Date.now());
+  console.log(`[gestion] compte gestionnaire créé : ${email}`);
+}
 
 const emailValide = (e) => typeof e === 'string' && e.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 const mdpValide = (m) => typeof m === 'string' && m.length >= MDP_MIN && m.length <= 200;
@@ -202,9 +236,10 @@ function sessionCourante(req) {
   const jeton = lireCookie(req);
   if (!jeton) return null;
   const s = db.prepare(
-    'SELECT s.jeton, s.expire, c.id, c.email FROM sessions s JOIN comptes c ON c.id = s.compte WHERE s.jeton = ?'
+    'SELECT s.jeton, s.expire, c.id, c.email, c.bloque FROM sessions s JOIN comptes c ON c.id = s.compte WHERE s.jeton = ?'
   ).get(empreinte(jeton));
   if (!s) return null;
+  if (s.bloque) return null; // compte suspendu
   if (s.expire < Date.now()) {
     db.prepare('DELETE FROM sessions WHERE jeton = ?').run(s.jeton);
     return null;
@@ -238,6 +273,26 @@ app.use((req, res, next) => {
   next();
 });
 
+// Webhook Stripe : corps brut (pour vérifier la signature), avant le reste de l'API.
+function signatureStripeValide(brut, entete, secret) {
+  const parts = Object.fromEntries(String(entete || '').split(',').map((x) => x.split('=')).filter((x) => x.length === 2).map(([k, v]) => [k.trim(), v]));
+  const v1 = String(entete || '').split(',').filter((x) => x.trim().startsWith('v1=')).map((x) => x.trim().slice(3));
+  const t = Number(parts.t);
+  if (!t || !v1.length || Math.abs(Date.now() / 1000 - t) > 300) return false;
+  const attendu = Buffer.from(createHmac('sha256', secret).update(`${t}.`).update(brut).digest('hex'));
+  return v1.some((sig) => sig.length === attendu.length && timingSafeEqual(Buffer.from(sig), attendu));
+}
+app.post('/api/stripe/webhook', express.raw({ type: '*/*', limit: '1mb' }), (req, res) => {
+  const secret = process.env.STRIPE_WEBHOOK_SECRET;
+  if (!secret || !signatureStripeValide(req.body, req.get('Stripe-Signature'), secret)) return res.status(400).send('signature invalide');
+  let ev;
+  try { ev = JSON.parse(req.body.toString('utf8')); } catch { return res.status(400).send('json'); }
+  if (['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(ev.type)) {
+    try { crediterSession(ev.data.object); } catch (e) { console.error('Stripe (webhook) :', e.message); return res.status(500).send('erreur'); }
+  }
+  res.json({ recu: true });
+});
+
 // Le scan reçoit des photos ou des PDF : il a droit à des requêtes plus grosses que le reste.
 const jsonPetit = express.json({ limit: '3mb' });
 const jsonScan = express.json({ limit: '30mb' });
@@ -261,11 +316,13 @@ app.post('/api/inscription', async (req, res) => {
   limiteInscription.echec(ip(req));
   if (!emailValide(email)) return res.status(400).json({ erreur: 'Adresse email invalide.' });
   if (!mdpValide(mdp)) return res.status(400).json({ erreur: `Le mot de passe doit faire au moins ${MDP_MIN} caractères.` });
+  if (estGestionnaire(email)) return res.status(403).json({ erreur: 'Cette adresse est réservée. Connectez-vous avec le mot de passe défini sur le serveur.' });
   if (db.prepare('SELECT 1 FROM comptes WHERE email = ?').get(email)) {
     return res.status(409).json({ erreur: 'Un compte existe déjà avec cette adresse. Connectez-vous ou utilisez « Mot de passe oublié ».' });
   }
   const id = jetonAleatoire();
   db.prepare('INSERT INTO comptes (id, email, hash, cree_le) VALUES (?, ?, ?, ?)').run(id, email, await hacher(mdp), Date.now());
+  for (const [formule, qte] of JETONS_OFFERTS) mouvementJetons(id, formule, qte, { type: 'offert' });
   ouvrirSession(res, id);
   res.status(201).json({ compte: { id, email, gestionnaire: estGestionnaire(email) } });
 });
@@ -284,6 +341,9 @@ app.post('/api/connexion', async (req, res) => {
     return res.status(401).json({ erreur: 'Email ou mot de passe incorrect.' });
   }
   limiteEmail.effacer(email);
+  if (db.prepare('SELECT bloque FROM comptes WHERE id = ?').get(c.id).bloque) {
+    return res.status(403).json({ erreur: 'Ce compte est suspendu. Contactez votre gestionnaire.' });
+  }
   ouvrirSession(res, c.id);
   res.json({ compte: { id: c.id, email: c.email, gestionnaire: estGestionnaire(c.email) } });
 });
@@ -343,7 +403,31 @@ app.post('/api/reinitialiser', async (req, res) => {
 });
 
 // ---------- Espace privé du compte connecté ----------
-const CLES = new Set(['parametres', 'jetons']);
+const CLES = new Set(['parametres']); // les jetons ne sont modifiés que par le serveur
+
+// ---------- Jetons (gérés uniquement par le serveur) ----------
+const JETONS_VIDES = () => ({ soldes: { simple: 0, complet: 0 }, historique: [] });
+const lireJetons = (compte) => {
+  const l = db.prepare("SELECT valeur FROM espaces WHERE compte = ? AND cle = 'jetons'").get(compte);
+  const j = l ? JSON.parse(l.valeur) : JETONS_VIDES();
+  return { soldes: { simple: 0, complet: 0, ...j.soldes }, historique: j.historique || [] };
+};
+// Ajoute (ou retire) des jetons ; renvoie le nouveau portefeuille, ou null si le solde ne suffit pas.
+const mouvementJetons = db.transaction((compte, formule, qte, extra = {}) => {
+  const j = lireJetons(compte);
+  const solde = (j.soldes[formule] || 0) + qte;
+  if (solde < 0) return null;
+  j.soldes[formule] = solde;
+  j.historique.push({ date: new Date().toISOString(), formule, qte, ...extra });
+  if (j.historique.length > 500) j.historique = j.historique.slice(-500);
+  db.prepare("INSERT INTO espaces (compte, cle, valeur) VALUES (?, 'jetons', ?) ON CONFLICT(compte, cle) DO UPDATE SET valeur = excluded.valeur")
+    .run(compte, JSON.stringify(j));
+  return j;
+});
+// Jetons offerts à l'inscription, ex. JETONS_OFFERTS=simple:2,complet:1
+const JETONS_OFFERTS = (process.env.JETONS_OFFERTS || '').split(',')
+  .map((x) => x.trim().split(':')).filter(([f, n]) => FORMULES_JETON[f] && Number(n) > 0).map(([f, n]) => [f, Math.min(1000, Math.floor(Number(n)))]);
+const MAX_ESSAIS = 5;
 const idDossierValide = (id) => typeof id === 'string' && /^[\w-]{1,64}$/.test(id);
 
 app.get('/api/espace', exigerConnexion, (req, res) => {
@@ -351,10 +435,11 @@ app.get('/api/espace', exigerConnexion, (req, res) => {
   const espace = Object.fromEntries(lignes.map((l) => [l.cle, JSON.parse(l.valeur)]));
   const dossiers = db.prepare('SELECT valeur FROM dossiers WHERE compte = ?').all(req.compte.id).map((l) => JSON.parse(l.valeur));
   const rdv = db.prepare('SELECT valeur FROM rdv WHERE compte = ?').all(req.compte.id).map((l) => JSON.parse(l.valeur));
-  res.json({ parametres: espace.parametres || null, jetons: espace.jetons || null, dossiers, rdv });
+  res.json({ parametres: espace.parametres || null, jetons: lireJetons(req.compte.id), dossiers, rdv });
 });
 
 app.put('/api/espace/:cle', exigerConnexion, (req, res) => {
+  if (req.params.cle === 'jetons') return res.json({ ok: true, ignore: true }); // le solde se change par un achat, pas par la page
   if (!CLES.has(req.params.cle)) return res.status(404).json({ erreur: 'Inconnu.' });
   db.prepare('INSERT INTO espaces (compte, cle, valeur) VALUES (?, ?, ?) ON CONFLICT(compte, cle) DO UPDATE SET valeur = excluded.valeur')
     .run(req.compte.id, req.params.cle, JSON.stringify(req.body));
@@ -376,6 +461,29 @@ app.put('/api/dossiers/:id', exigerConnexion, (req, res) => {
   const f = req.body;
   // Si le gestionnaire a fait avancer le dossier depuis la dernière lecture du garage, sa mise à jour l'emporte.
   const actuel = lireDossier(req.compte.id, f.id);
+  if (!actuel) {
+    // Nouveau dossier : il consomme un jeton de sa formule (sauf dossier d'essai, limité à quelques-uns).
+    if (!FORMULES_JETON[f.formule]) return res.status(400).json({ erreur: 'Formule manquante.' });
+    if (f.essai) {
+      const n = db.prepare('SELECT valeur FROM dossiers WHERE compte = ?').all(req.compte.id).filter((l) => JSON.parse(l.valeur).essai).length;
+      if (n >= MAX_ESSAIS) return res.status(400).json({ erreur: `${MAX_ESSAIS} dossiers d'essai au maximum.` });
+    } else {
+      const creer = db.transaction(() => {
+        const j = mouvementJetons(req.compte.id, f.formule, -1, { type: 'utilisation', facture: f.id });
+        if (!j) return false;
+        ecrireDossier(req.compte.id, f);
+        return true;
+      });
+      if (!creer()) return res.status(402).json({ erreur: `Plus de jeton « ${FORMULES_JETON[f.formule].court} ». Achetez-en pour créer ce dossier.` });
+      if (f.formule === 'complet') prevenirNouveauDossier(req.compte.id, f);
+      return res.json({ ok: true, jetons: lireJetons(req.compte.id) });
+    }
+  } else {
+    // La formule et le caractère « essai » ne changent plus après la création.
+    f.formule = actuel.formule;
+    if (actuel.essai) f.essai = true;
+    else delete f.essai;
+  }
   if (actuel?.majGestion && (f.majGestion || 0) < actuel.majGestion) {
     for (const k of CHAMPS_GESTION) {
       if (actuel[k] === undefined) delete f[k];
@@ -685,7 +793,14 @@ app.get('/api/notifications', exigerConnexion, (req, res) => {
   const majs = db.prepare('SELECT valeur FROM dossiers WHERE compte = ?').all(req.compte.id)
     .map((l) => JSON.parse(l.valeur)).filter((f) => (f.majGestion || 0) > depuis);
   const nl = Object.fromEntries(nonLus('garage', req.compte.id).map((l) => [l.dossier, l.n]));
-  res.json({ nonLus: nl, majs, maintenant: Date.now() });
+  let gestion;
+  if (estGestionnaire(req.compte.email)) {
+    const vus = new Set(db.prepare('SELECT compte, dossier FROM dossiers_vus').all().map((v) => `${v.compte}/${v.dossier}`));
+    const nouveaux = db.prepare('SELECT compte, valeur FROM dossiers').all()
+      .filter((l) => !vus.has(`${l.compte}/${JSON.parse(l.valeur).id}`) && !JSON.parse(l.valeur).essai).length;
+    gestion = nonLus('gestion').reduce((a, l) => a + l.n, 0) + nouveaux;
+  }
+  res.json({ nonLus: nl, majs, jetons: lireJetons(req.compte.id), gestion, maintenant: Date.now() });
 });
 
 // ---------- Espace gestionnaire ----------
@@ -699,15 +814,16 @@ app.get('/api/gestion/dossiers', exigerGestion, (req, res) => {
   const derniers = new Map(db.prepare(`
     SELECT compte, dossier, texte, auteur, date FROM messages WHERE id IN (SELECT MAX(id) FROM messages GROUP BY compte, dossier)`).all()
     .map((m) => [`${m.compte}/${m.dossier}`, m]));
+  const vus = new Set(db.prepare('SELECT compte, dossier FROM dossiers_vus').all().map((v) => `${v.compte}/${v.dossier}`));
   const dossiers = db.prepare('SELECT compte, valeur FROM dossiers').all()
     .map((l) => ({ compte: l.compte, f: JSON.parse(l.valeur) }))
-    .filter(({ f }) => f.formule === 'complet')
     .map(({ compte, f }) => {
       if (!noms.has(compte)) noms.set(compte, nomGarage(compte));
       const { photos, cession, ...reste } = f; // la liste reste légère
       return {
         compte, garage: noms.get(compte), dossier: { ...reste, photos: (photos || []).map(() => ({})), cession: cession ? { date: cession.date } : undefined },
         nonLus: nl.get(`${compte}/${f.id}`) || 0, dernier: derniers.get(`${compte}/${f.id}`) || null,
+        nouveau: !vus.has(`${compte}/${f.id}`),
       };
     });
   res.json({ dossiers });
@@ -717,7 +833,7 @@ const dossierGere = (req, res) => {
   const { compte, id } = req.params;
   if (!idCompteValide(compte) || !idDossierValide(id)) { res.status(400).json({ erreur: 'Dossier invalide.' }); return null; }
   const f = lireDossier(compte, id);
-  if (!f || f.formule !== 'complet') { res.status(404).json({ erreur: 'Dossier introuvable.' }); return null; }
+  if (!f) { res.status(404).json({ erreur: 'Dossier introuvable.' }); return null; }
   return f;
 };
 
@@ -726,6 +842,7 @@ app.get('/api/gestion/dossiers/:compte/:id', exigerGestion, (req, res) => {
   if (!f) return;
   const messages = lireFil(req.params.compte, f.id);
   marquerLu(req.params.compte, f.id, 'gestion');
+  db.prepare('INSERT OR IGNORE INTO dossiers_vus (compte, dossier) VALUES (?, ?)').run(req.params.compte, f.id);
   res.json({ dossier: f, garage: nomGarage(req.params.compte), messages });
 });
 
@@ -749,12 +866,176 @@ app.post('/api/gestion/dossiers/:compte/:id/etape', exigerGestion, (req, res) =>
   if (!f) return;
   const e = ETAPES_GESTION[req.body?.etape];
   if (!e) return res.status(400).json({ erreur: 'Étape inconnue.' });
+  if (f.formule !== 'complet') return res.status(400).json({ erreur: 'Dossier simple : le garage gère lui-même la déclaration.' });
   if (e.statut === 'payee' && !['envoyee', 'payee'].includes(f.statut)) return res.status(400).json({ erreur: "Le dossier n'a pas encore été envoyé à l'assurance." });
   const auj = new Date().toISOString().slice(0, 10);
   const maj = { ...f, statut: e.statut, [e.champ]: f[e.champ] || auj, majGestion: Date.now() };
   ecrireDossier(req.params.compte, maj);
   ajouterMessage(req.params.compte, f.id, 'gestion', nomGestion(), e.message, true);
   res.json({ dossier: maj, messages: lireFil(req.params.compte, f.id) });
+});
+
+// Email aux gestionnaires à chaque nouveau dossier complet
+function prevenirNouveauDossier(compte, f) {
+  if (!courrier || !GESTIONNAIRES.size) return;
+  courrier.sendMail({
+    from: process.env.SMTP_EXPEDITEUR || process.env.SMTP_UTILISATEUR,
+    to: [...GESTIONNAIRES].join(','),
+    subject: `Nouveau dossier ${f.id} — ${nomGarage(compte)}`,
+    text: `${nomGarage(compte)} a créé le dossier complet ${f.id}.\nClient : ${f.client?.nom || '—'} · ${f.vehicule?.immat || ''} · ${f.assurance?.compagnie || ''}\n\nOuvrir : ${URL_APP}`,
+  }).catch((e) => console.error('Email nouveau dossier impossible :', e.message));
+}
+
+// ---------- Espace gestionnaire : garages, jetons, ventes ----------
+app.get('/api/gestion/garages', exigerGestion, (req, res) => {
+  const stats = new Map();
+  for (const l of db.prepare('SELECT compte, valeur FROM dossiers').all()) {
+    const f = JSON.parse(l.valeur);
+    const s = stats.get(l.compte) || { simple: 0, complet: 0, enCours: 0, dernier: '' };
+    if (f.essai) continue;
+    s[f.formule === 'simple' ? 'simple' : 'complet']++;
+    if (f.statut !== 'payee') s.enCours++;
+    if (f.date > s.dernier) s.dernier = f.date;
+    stats.set(l.compte, s);
+  }
+  const achats = new Map(db.prepare('SELECT compte, SUM(montant_ht) AS total FROM paiements GROUP BY compte').all().map((a) => [a.compte, a.total]));
+  const garages = db.prepare('SELECT id, email, cree_le, bloque FROM comptes ORDER BY cree_le DESC').all()
+    .filter((c) => !estGestionnaire(c.email))
+    .map((c) => ({
+      id: c.id, email: c.email, nom: nomGarage(c.id), creeLe: c.cree_le, bloque: !!c.bloque,
+      soldes: lireJetons(c.id).soldes, dossiers: stats.get(c.id) || { simple: 0, complet: 0, enCours: 0, dernier: '' },
+      achatsHT: achats.get(c.id) || 0,
+    }));
+  res.json({ garages });
+});
+
+app.get('/api/gestion/garages/:compte', exigerGestion, (req, res) => {
+  const c = db.prepare('SELECT id, email, cree_le, bloque FROM comptes WHERE id = ?').get(req.params.compte);
+  if (!c || estGestionnaire(c.email)) return res.status(404).json({ erreur: 'Garage introuvable.' });
+  const p = db.prepare("SELECT valeur FROM espaces WHERE compte = ? AND cle = 'parametres'").get(c.id);
+  res.json({
+    garage: { id: c.id, email: c.email, nom: nomGarage(c.id), creeLe: c.cree_le, bloque: !!c.bloque, entreprise: p ? JSON.parse(p.valeur).entreprise || {} : {} },
+    jetons: lireJetons(c.id),
+    paiements: db.prepare('SELECT session, formule, qte, montant_ht, montant_ttc, date FROM paiements WHERE compte = ? ORDER BY date DESC').all(c.id),
+  });
+});
+
+app.post('/api/gestion/garages/:compte/jetons', exigerGestion, (req, res) => {
+  const c = db.prepare('SELECT id, email FROM comptes WHERE id = ?').get(req.params.compte);
+  if (!c || estGestionnaire(c.email)) return res.status(404).json({ erreur: 'Garage introuvable.' });
+  const { formule, motif } = req.body || {};
+  const qte = Number(req.body?.qte);
+  if (!FORMULES_JETON[formule] || !Number.isInteger(qte) || qte === 0 || Math.abs(qte) > 1000) return res.status(400).json({ erreur: 'Quantité invalide.' });
+  const j = mouvementJetons(c.id, formule, qte, { type: 'admin', motif: String(motif || '').slice(0, 200) || (qte > 0 ? 'Jetons offerts' : 'Correction') });
+  if (!j) return res.status(400).json({ erreur: 'Le solde ne peut pas devenir négatif.' });
+  res.json({ jetons: j });
+});
+
+app.post('/api/gestion/garages/:compte/bloquer', exigerGestion, (req, res) => {
+  const c = db.prepare('SELECT id, email FROM comptes WHERE id = ?').get(req.params.compte);
+  if (!c || estGestionnaire(c.email)) return res.status(404).json({ erreur: 'Garage introuvable.' });
+  const bloque = !!req.body?.bloque;
+  db.prepare('UPDATE comptes SET bloque = ? WHERE id = ?').run(bloque ? 1 : 0, c.id);
+  if (bloque) db.prepare('DELETE FROM sessions WHERE compte = ?').run(c.id);
+  res.json({ bloque });
+});
+
+app.get('/api/gestion/ventes', exigerGestion, (req, res) => {
+  const ventes = db.prepare('SELECT p.session, p.compte, p.formule, p.qte, p.montant_ht, p.montant_ttc, p.date FROM paiements p ORDER BY p.date DESC LIMIT 1000').all()
+    .map((v) => ({ ...v, garage: nomGarage(v.compte) }));
+  res.json({ ventes, stripe: !!STRIPE_CLE });
+});
+
+// ---------- Paiement des jetons (Stripe Checkout) ----------
+// Variables : STRIPE_SECRET_KEY (sk_live_… ou sk_test_…) et STRIPE_WEBHOOK_SECRET (whsec_…),
+// webhook Stripe vers <URL_APP>/api/stripe/webhook, événement checkout.session.completed.
+const STRIPE_CLE = process.env.STRIPE_SECRET_KEY || '';
+const STRIPE_API = process.env.STRIPE_API_URL || 'https://api.stripe.com';
+const PAIEMENT_SIMULE = !PROD && process.env.PAIEMENT_SIMULE === '1'; // tests en local seulement
+const limitePaiement = limiteur(20, 60 * 60000);
+
+async function stripe(methode, chemin, params) {
+  const r = await fetch(`${STRIPE_API}/v1${chemin}`, {
+    method: methode,
+    headers: { Authorization: `Bearer ${STRIPE_CLE}`, ...(params && { 'Content-Type': 'application/x-www-form-urlencoded' }) },
+    body: params ? new URLSearchParams(params) : undefined,
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error?.message || `Stripe a répondu ${r.status}`);
+  return d;
+}
+
+// Crédite les jetons d'une session Checkout payée (une seule fois, même si Stripe prévient plusieurs fois).
+const crediterSession = db.transaction((s) => {
+  if (s?.payment_status !== 'paid' || !s.metadata) return false;
+  const { compte, formule } = s.metadata;
+  const qte = Number(s.metadata.qte);
+  if (!FORMULES_JETON[formule] || !Number.isInteger(qte) || qte <= 0) return false;
+  if (!db.prepare('SELECT 1 FROM comptes WHERE id = ?').get(compte)) return false;
+  const ok = db.prepare('INSERT OR IGNORE INTO paiements (session, compte, formule, qte, montant_ht, montant_ttc, date) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(s.id, compte, formule, qte, Number(s.metadata.ht) || 0, (s.amount_total || 0) / 100, Date.now()).changes === 1;
+  if (ok) mouvementJetons(compte, formule, qte, { type: 'achat', montant: Number(s.metadata.ht) || 0, paiement: s.id });
+  return ok;
+});
+
+app.get('/api/jetons', exigerConnexion, (req, res) => {
+  res.json({ jetons: lireJetons(req.compte.id), paiement: STRIPE_CLE ? 'stripe' : PAIEMENT_SIMULE ? 'simule' : 'indisponible' });
+});
+
+app.post('/api/paiement', exigerConnexion, async (req, res) => {
+  const { formule } = req.body || {};
+  const pack = PACKS.find((p) => p.qte === Number(req.body?.qte));
+  if (!FORMULES_JETON[formule] || !pack) return res.status(400).json({ erreur: 'Offre inconnue.' });
+  const ht = prixPack(formule, pack);
+  const ttc = Math.round(ht * (1 + TVA) * 100); // en centimes
+  if (PAIEMENT_SIMULE && !STRIPE_CLE) {
+    const id = 'simule_' + jetonAleatoire();
+    crediterSession({ id, payment_status: 'paid', amount_total: ttc, metadata: { compte: req.compte.id, formule, qte: String(pack.qte), ht: String(ht) } });
+    return res.json({ simule: true, jetons: lireJetons(req.compte.id) });
+  }
+  if (!STRIPE_CLE) return res.status(503).json({ erreur: "Le paiement en ligne n'est pas encore activé. Contactez votre gestionnaire." });
+  if (limitePaiement.bloque(req.compte.id)) return res.status(429).json({ erreur: 'Trop de tentatives de paiement. Réessayez plus tard.' });
+  limitePaiement.echec(req.compte.id);
+  const F = FORMULES_JETON[formule];
+  try {
+    const s = await stripe('POST', '/checkout/sessions', {
+      mode: 'payment',
+      locale: 'fr',
+      customer_email: req.compte.email,
+      client_reference_id: req.compte.id,
+      success_url: `${URL_APP}/?paiement=ok&session={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${URL_APP}/?paiement=annule`,
+      'line_items[0][quantity]': '1',
+      'line_items[0][price_data][currency]': 'eur',
+      'line_items[0][price_data][unit_amount]': String(ttc),
+      'line_items[0][price_data][product_data][name]': `${pack.qte} jeton${pack.qte > 1 ? 's' : ''} « ${F.label} »`,
+      'line_items[0][price_data][product_data][description]': `${ht.toFixed(2)} € HT + TVA ${Math.round(TVA * 100)} %`,
+      'invoice_creation[enabled]': 'true',
+      'metadata[compte]': req.compte.id,
+      'metadata[formule]': formule,
+      'metadata[qte]': String(pack.qte),
+      'metadata[ht]': String(ht),
+    });
+    res.json({ url: s.url });
+  } catch (e) {
+    console.error('Stripe (création du paiement) :', e.message);
+    res.status(502).json({ erreur: 'Le paiement est momentanément indisponible. Réessayez.' });
+  }
+});
+
+// Retour de Stripe : on vérifie la session auprès de Stripe (au cas où le webhook n'est pas encore arrivé).
+app.get('/api/paiement/:session', exigerConnexion, async (req, res) => {
+  if (!STRIPE_CLE || !/^cs_[\w]+$/.test(req.params.session)) return res.json({ jetons: lireJetons(req.compte.id), paye: false });
+  try {
+    const s = await stripe('GET', `/checkout/sessions/${req.params.session}`);
+    if (s.client_reference_id !== req.compte.id) return res.status(404).json({ erreur: 'Paiement introuvable.' });
+    crediterSession(s);
+    const paye = !!db.prepare('SELECT 1 FROM paiements WHERE session = ?').get(s.id);
+    res.json({ jetons: lireJetons(req.compte.id), paye });
+  } catch (e) {
+    console.error('Stripe (vérification) :', e.message);
+    res.status(502).json({ erreur: 'Vérification du paiement impossible pour le moment.' });
+  }
 });
 
 // ---------- Scan IA des documents (API Claude, clé ANTHROPIC_API_KEY de l'atelier) ----------

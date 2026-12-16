@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
-import { Search, Bell, Triangle, Settings, Coins, LayoutDashboard, FolderOpen, BookOpen, Menu as MenuIcon, X, Plus, Loader2, LogOut, Inbox, CalendarDays } from 'lucide-react';
+import { Search, Bell, Triangle, Settings, Coins, LayoutDashboard, FolderOpen, BookOpen, Menu as MenuIcon, X, Plus, Loader2, LogOut, Inbox, CalendarDays, ShieldCheck, Building2, BarChart3 } from 'lucide-react';
 import Agenda from './components/Agenda';
 import { IconeMenu, ICONES_MENU } from './components/IconesMenu';
 import { rdvEssais, depuisDossier } from './agenda';
@@ -136,14 +136,20 @@ function EntreeMenu({ k, i, label, Icon, actif, badge, id, onClick }) {
   );
 }
 
-function MenuLateral({ id, onglet, aller, parametres, portefeuille, nouvelle, onglets = ONGLETS, badges = {} }) {
+function MenuLateral({ id, onglet, aller, parametres, portefeuille, nouvelle, onglets = ONGLETS, badges = {}, admin }) {
   return (
     <div className="flex h-full flex-col gap-6 p-5">
       <Logo parametres={parametres} />
 
-      <button onClick={nouvelle} className="btn btn-primary w-full justify-center py-2.5">
-        <Plus size={16} /> Nouvelle facture
-      </button>
+      {admin ? (
+        <p className="flex items-center gap-2 rounded-xl bg-(--accent)/10 px-3 py-2 text-xs font-semibold text-(--accent-text)">
+          <ShieldCheck size={15} /> Espace interne
+        </p>
+      ) : (
+        <button onClick={nouvelle} className="btn btn-primary w-full justify-center py-2.5">
+          <Plus size={16} /> Nouvelle facture
+        </button>
+      )}
 
       <nav className="flex flex-col gap-1">
         <p className="mb-1 px-3 text-[11px] font-medium tracking-wide text-stone-400">Menu</p>
@@ -152,7 +158,7 @@ function MenuLateral({ id, onglet, aller, parametres, portefeuille, nouvelle, on
         ))}
       </nav>
 
-      <div className="mt-auto space-y-3">
+      {!admin && <div className="mt-auto space-y-3">
         <button
           onClick={() => aller('jetons')}
           className="w-full rounded-2xl border border-white bg-white/70 p-4 text-left shadow-[0_8px_24px_-16px_rgba(30,50,70,0.3)] transition hover:bg-white"
@@ -170,7 +176,7 @@ function MenuLateral({ id, onglet, aller, parametres, portefeuille, nouvelle, on
           </div>
           <p className="mt-2 text-xs font-medium text-(--accent-text)">Acheter des jetons →</p>
         </button>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -200,6 +206,7 @@ export default function App() {
         const moi = jetonReset ? null : await api.moi();
         if (!moi) return setMode('connexion');
         setCompte(moi);
+        if (moi.gestionnaire) setVue({ type: 'gestion' });
         e = espaceServeur(moi);
         d = await api.chargerEspace();
       } else {
@@ -237,7 +244,7 @@ export default function App() {
     setPortefeuille(JETONS_VIDES());
     setFactures([]);
     setRdvs([]);
-    setVue({ type: 'dashboard' });
+    setVue({ type: compte?.gestionnaire ? 'gestion' : 'dashboard' });
     setMode('en-ligne');
   };
 
@@ -246,7 +253,7 @@ export default function App() {
     if (mode !== 'en-ligne') return;
     const t = setTimeout(() => {
       synchro.current.parametres(parametres);
-      synchro.current.jetons(portefeuille);
+      if (!SERVEUR) synchro.current.jetons(portefeuille); // en ligne, seul le serveur modifie les jetons
       synchro.current.dossiers(factures);
       synchro.current.rdv(rdvs);
     }, 500);
@@ -261,6 +268,32 @@ export default function App() {
       /* stockage indisponible */
     }
   }, [rdvs, mode]);
+
+  // Retour de la page de paiement Stripe : ?paiement=ok&session=…|annule
+  const [messageJetons, setMessageJetons] = useState(null);
+  const [modePaiement, setModePaiement] = useState(SERVEUR ? 'indisponible' : 'demo');
+  useEffect(() => {
+    if (!SERVEUR || mode !== 'en-ligne') return;
+    api.jetons().then((d) => { setPortefeuille(d.jetons); setModePaiement(d.paiement); }, () => {});
+    const q = new URLSearchParams(location.search);
+    const p = q.get('paiement');
+    if (!p) return;
+    history.replaceState(null, '', location.pathname);
+    setVue({ type: 'jetons' });
+    if (p !== 'ok') return setMessageJetons({ ok: false, texte: 'Paiement annulé : aucun montant n’a été débité.' });
+    setMessageJetons({ attente: true, texte: 'Paiement reçu, crédit des jetons en cours…' });
+    let essais = 0;
+    const verifier = async () => {
+      try {
+        const d = await api.confirmerPaiement(q.get('session') || '');
+        setPortefeuille(d.jetons);
+        if (d.paye) return setMessageJetons({ ok: true, texte: 'Merci ! Vos jetons ont été ajoutés. La facture vous est envoyée par email.' });
+      } catch { /* on réessaie */ }
+      if (++essais < 6) setTimeout(verifier, 2500);
+      else setMessageJetons({ ok: false, texte: 'Le paiement est en cours de confirmation : vos jetons apparaîtront dans quelques minutes.' });
+    };
+    verifier();
+  }, [mode]);
 
   // Retour de la connexion Google (version serveur) : ?google=ok|refuse|erreur
   useEffect(() => {
@@ -317,6 +350,7 @@ export default function App() {
   // Messages non lus du gestionnaire, par dossier. Version serveur : interrogée toutes les 15 s,
   // avec les étapes (80 % / 100 %) que le gestionnaire a fait avancer de son côté.
   const [nonLusServeur, setNonLusServeur] = useState({});
+  const [nonLusGestion, setNonLusGestion] = useState(0);
   const depuisGestion = useRef(null);
   useEffect(() => {
     if (!SERVEUR || mode !== 'en-ligne') return;
@@ -326,6 +360,8 @@ export default function App() {
         const n = await api.notifications(depuisGestion.current ?? 0);
         if (fini) return;
         setNonLusServeur(n.nonLus);
+        setNonLusGestion(n.gestion || 0);
+        if (n.jetons?.soldes) setPortefeuille(n.jetons);
         if (depuisGestion.current !== null && n.majs.length) {
           const majs = new Map(n.majs.map((d) => [d.id, d]));
           setFactures((all) => all.map((x) => {
@@ -342,7 +378,11 @@ export default function App() {
   }, [mode]);
   const nonLus = SERVEUR ? nonLusServeur : Object.fromEntries(factures.map((x) => [x.id, nonLusLocal(x)]).filter(([, n]) => n));
   const totalNonLus = Object.values(nonLus).reduce((a, b) => a + b, 0);
-  const onglets = compte?.gestionnaire ? [...ONGLETS.slice(0, 2), ['gestion', 'Gestion', Inbox], ...ONGLETS.slice(2)] : ONGLETS;
+  const admin = !!compte?.gestionnaire;
+  const onglets = admin
+    ? [['gestion', 'Dossiers reçus', Inbox], ['garages', 'Garages', Building2], ['ventes', 'Ventes', BarChart3], ['agenda', 'Agenda', CalendarDays], ['parametres', 'Paramètres', Settings]]
+    : ONGLETS;
+  const badges = admin ? { gestion: nonLusGestion } : { factures: totalNonLus };
   const signerCession = (cession) => {
     const maj = { ...vue.facture, cession: cession || undefined };
     setFactures((all) => all.map((x) => (x.id === maj.id ? maj : x)));
@@ -403,7 +443,7 @@ export default function App() {
       <div className="flex min-h-screen">
         {/* Menu à gauche (ordinateur) */}
         <aside className="no-print sticky top-0 hidden h-screen w-64 shrink-0 border-r border-white bg-white/55 backdrop-blur-2xl lg:block">
-          <MenuLateral id="fixe" onglet={onglet} aller={aller} parametres={parametres} portefeuille={portefeuille} nouvelle={nouvelle} onglets={onglets} badges={{ factures: totalNonLus }} />
+          <MenuLateral id="fixe" onglet={onglet} aller={aller} parametres={parametres} portefeuille={portefeuille} nouvelle={nouvelle} onglets={onglets} badges={badges} admin={admin} />
         </aside>
 
         {/* Menu en tiroir (téléphone / tablette) */}
@@ -427,7 +467,7 @@ export default function App() {
                 <button onClick={() => setMenuOuvert(false)} className="absolute top-5 right-4 rounded-full p-1.5 text-stone-500 hover:bg-stone-900/5" title="Fermer le menu">
                   <X size={18} />
                 </button>
-                <MenuLateral id="tiroir" onglet={onglet} aller={aller} parametres={parametres} portefeuille={portefeuille} nouvelle={() => { setMenuOuvert(false); nouvelle(); }} onglets={onglets} badges={{ factures: totalNonLus }} />
+                <MenuLateral id="tiroir" onglet={onglet} aller={aller} parametres={parametres} portefeuille={portefeuille} nouvelle={() => { setMenuOuvert(false); nouvelle(); }} onglets={onglets} badges={badges} admin={admin} />
               </motion.aside>
             </>
           )}
@@ -538,13 +578,26 @@ export default function App() {
                   onLu={(id) => setNonLusServeur((n) => { const { [id]: _, ...reste } = n; return reste; })}
                 />
               )}
-              {vue.type === 'gestion' && compte?.gestionnaire && <Gestion />}
+              {admin && ['gestion', 'garages', 'ventes'].includes(vue.type) && (
+                <Gestion section={{ gestion: 'dossiers', garages: 'garages', ventes: 'ventes' }[vue.type]} changer={(k) => setVue({ type: k === 'dossiers' ? 'gestion' : k })} />
+              )}
               {vue.type === 'agenda' && (
                 <Agenda key={vue.cle || 'agenda'} rdvs={rdvs} setRdvs={setRdvs} factures={factures} aCreer={vue.aCreer || vue.ouvrir} existant={!!vue.ouvrir}
                   messageGoogle={vue.messageGoogle} onOuvrirDossier={(id) => setVue({ type: 'suivi', id })} />
               )}
               {vue.type === 'jetons' && (
-                <Jetons portefeuille={portefeuille} onAcheter={(formule, qte, montant) => mouvement(formule, qte, { type: 'achat', montant })} />
+                <Jetons
+                  portefeuille={portefeuille}
+                  modePaiement={modePaiement}
+                  message={messageJetons}
+                  onAcheter={async (formule, qte, montant) => {
+                    if (!SERVEUR) return mouvement(formule, qte, { type: 'achat', montant });
+                    const r = await api.payer(formule, qte);
+                    if (r.url) location.href = r.url; // page de paiement sécurisée Stripe
+                    else if (r.jetons) setPortefeuille(r.jetons);
+                    return r;
+                  }}
+                />
               )}
               {vue.type === 'parametres' && <Parametres parametres={parametres} setParametres={setParametres} compte={compte} />}
               {vue.type === 'catalogue' && (

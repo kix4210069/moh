@@ -48,8 +48,17 @@ export const api = {
     evenements: (debut, fin) =>
       appel('GET', `/api/google/evenements?debut=${encodeURIComponent(debut)}&fin=${encodeURIComponent(fin)}`).then((d) => d.evenements),
   },
+  // Jetons et paiement
+  jetons: () => appel('GET', '/api/jetons'),
+  payer: (formule, qte) => appel('POST', '/api/paiement', { formule, qte }),
+  confirmerPaiement: (session) => appel('GET', `/api/paiement/${encodeURIComponent(session)}`),
   // Espace gestionnaire
   gestion: {
+    garages: () => appel('GET', '/api/gestion/garages').then((d) => d.garages),
+    garage: (id) => appel('GET', `/api/gestion/garages/${encodeURIComponent(id)}`),
+    jetons: (id, formule, qte, motif) => appel('POST', `/api/gestion/garages/${encodeURIComponent(id)}/jetons`, { formule, qte, motif }).then((d) => d.jetons),
+    bloquer: (id, bloque) => appel('POST', `/api/gestion/garages/${encodeURIComponent(id)}/bloquer`, { bloque }),
+    ventes: () => appel('GET', '/api/gestion/ventes'),
     dossiers: () => appel('GET', '/api/gestion/dossiers').then((d) => d.dossiers),
     dossier: (compte, id) => appel('GET', `/api/gestion/dossiers/${encodeURIComponent(compte)}/${encodeURIComponent(id)}`),
     envoyer: (compte, id, texte) => appel('POST', `/api/gestion/dossiers/${encodeURIComponent(compte)}/${encodeURIComponent(id)}/messages`, { texte }).then((d) => d.messages),

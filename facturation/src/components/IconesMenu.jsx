@@ -99,6 +99,34 @@ function Piece({ etat }) {
   );
 }
 
+// Garages : les fenêtres s'allument
+function Garage({ etat }) {
+  return (
+    <Svg etat={etat}>
+      <path d="M3 21V9l9-6 9 6v12" {...trait} />
+      <path d="M7 21v-8h10v8" {...trait} />
+      {[14.5, 17, 19.5].map((y, i) => (
+        <motion.path key={y} d={`M7 ${y}h10`} {...trait} strokeWidth={1.4}
+          variants={{ repos: { opacity: 1 }, actif: { opacity: [1, 0, 1], transition: { duration: 0.4, delay: i * 0.1 } } }} />
+      ))}
+    </Svg>
+  );
+}
+
+// Ventes : les barres montent
+function Barres({ etat }) {
+  return (
+    <Svg etat={etat}>
+      <path d="M3 3v18h18" {...trait} />
+      {[[8, 13], [13, 9], [18, 5]].map(([x, y], i) => (
+        <motion.path key={x} d={`M${x} 18V${y}`} {...trait} strokeWidth={2.6}
+          style={{ originX: 0.5, originY: 1 }}
+          variants={{ repos: { scaleY: 1 }, actif: { scaleY: [1, 0.2, 1.15, 1], transition: { duration: 0.5, delay: i * 0.08 } } }} />
+      ))}
+    </Svg>
+  );
+}
+
 // Paramètres : l'engrenage tourne
 function Engrenage({ etat }) {
   return (
@@ -116,6 +144,8 @@ export const ICONES_MENU = {
   factures: Dossier,
   agenda: Calendrier,
   gestion: Bac,
+  garages: Garage,
+  ventes: Barres,
   catalogue: Livre,
   jetons: Piece,
   parametres: Engrenage,

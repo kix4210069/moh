@@ -1,31 +1,48 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Coins, FileText, ShieldCheck, Check, ShoppingCart, X, History, Info } from 'lucide-react';
+import { Coins, FileText, ShieldCheck, Check, ShoppingCart, X, History, Info, Lock, Loader2, CreditCard } from 'lucide-react';
 import { FORMULES_JETON, PACKS, TVA, prixPack } from '../data';
 import { eur } from '../utils';
 import { CountUp } from './Charts';
 
 const ICONES = { simple: FileText, complet: ShieldCheck };
 
-export default function Jetons({ portefeuille, onAcheter }) {
+export default function Jetons({ portefeuille, onAcheter, modePaiement = 'demo', message }) {
   const [formule, setFormule] = useState('complet');
   const [pack, setPack] = useState(PACKS[2]);
   const [confirmer, setConfirmer] = useState(false);
   const [merci, setMerci] = useState(null);
+  const [attente, setAttente] = useState(false);
+  const [erreur, setErreur] = useState('');
 
   const F = FORMULES_JETON[formule];
   const ht = prixPack(formule, pack);
   const sansRemise = F.prix * pack.qte;
 
-  const acheter = () => {
-    onAcheter(formule, pack.qte, ht);
-    setConfirmer(false);
-    setMerci(`${pack.qte} jeton${pack.qte > 1 ? 's' : ''} « ${F.court} » ajouté${pack.qte > 1 ? 's' : ''} à votre solde.`);
-    setTimeout(() => setMerci(null), 4000);
+  const acheter = async () => {
+    setAttente(true);
+    setErreur('');
+    try {
+      await onAcheter(formule, pack.qte, ht);
+      if (modePaiement === 'stripe') return; // la page de paiement Stripe s'ouvre
+      setConfirmer(false);
+      setMerci(`${pack.qte} jeton${pack.qte > 1 ? 's' : ''} « ${F.court} » ajouté${pack.qte > 1 ? 's' : ''} à votre solde.`);
+      setTimeout(() => setMerci(null), 4000);
+    } catch (e) {
+      setErreur(e?.message || 'Le paiement a échoué. Réessayez.');
+    } finally {
+      if (modePaiement !== 'stripe') setAttente(false);
+    }
   };
+  const LIBELLES = { achat: 'Achat', offert: "Offert à l'inscription", admin: 'Ajustement du gestionnaire' };
 
   return (
     <section className="space-y-6">
+      {message && (
+        <p className={`flex items-center gap-2 rounded-xl p-3 text-sm ${message.attente ? 'bg-sky-50 text-sky-800' : message.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'}`}>
+          {message.attente && <Loader2 size={16} className="animate-spin" />} {message.texte}
+        </p>
+      )}
       <div>
         <h1 className="text-3xl font-semibold tracking-tight">Jetons</h1>
         <p className="text-sm text-stone-500">Chaque facture créée consomme un jeton de la formule choisie. Achetez par lots pour payer moins cher.</p>
@@ -138,9 +155,11 @@ export default function Jetons({ portefeuille, onAcheter }) {
             <Ligne k="Total TTC" v={eur(ht * (1 + TVA))} cls="border-t border-stone-200 pt-2 text-lg font-bold" />
           </div>
           <p className="text-xs text-stone-500">Soit {eur(ht / pack.qte)} HT par facture.</p>
-          <button onClick={() => setConfirmer(true)} className="btn btn-primary w-full justify-center py-3">
+          <button onClick={() => { setErreur(''); setConfirmer(true); }} disabled={modePaiement === 'indisponible'} className="btn btn-primary w-full justify-center py-3 disabled:opacity-40">
             <Coins size={16} /> Acheter {pack.qte} jeton{pack.qte > 1 ? 's' : ''}
           </button>
+          {modePaiement === 'stripe' && <p className="flex items-center justify-center gap-1.5 text-xs text-stone-500"><Lock size={12} /> Paiement sécurisé par carte bancaire (Stripe)</p>}
+          {modePaiement === 'indisponible' && <p className="text-center text-xs text-amber-800">Le paiement en ligne n'est pas encore activé.</p>}
           <AnimatePresence>
             {merci && (
               <motion.p initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="rounded-xl bg-emerald-100 p-3 text-sm text-emerald-800">
@@ -172,7 +191,7 @@ export default function Jetons({ portefeuille, onAcheter }) {
                 {[...portefeuille.historique].reverse().map((h, i) => (
                   <tr key={i} className="border-t border-stone-200/70">
                     <td className="p-2 whitespace-nowrap text-stone-600">{new Date(h.date).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</td>
-                    <td className="p-2">{h.type === 'achat' ? 'Achat' : `Facture ${h.facture}`}</td>
+                    <td className="p-2">{LIBELLES[h.type] || `Facture ${h.facture}`}{h.motif ? <span className="text-stone-500"> · {h.motif}</span> : null}</td>
                     <td className="p-2 text-stone-600">{FORMULES_JETON[h.formule].court}</td>
                     <td className={`p-2 text-right font-semibold ${h.qte > 0 ? 'text-emerald-700' : 'text-stone-700'}`}>
                       {h.qte > 0 ? '+' : ''}{h.qte}
@@ -210,13 +229,24 @@ export default function Jetons({ portefeuille, onAcheter }) {
               <p className="text-sm text-stone-600">
                 {pack.qte} jeton{pack.qte > 1 ? 's' : ''} « {F.label} » pour <b>{eur(ht * (1 + TVA))} TTC</b> ({eur(ht)} HT).
               </p>
-              <p className="flex gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-800">
-                <Info size={16} className="shrink-0" />
-                Version de démonstration : aucun paiement n'est encore branché, les jetons sont crédités directement.
-              </p>
+              {modePaiement === 'stripe' ? (
+                <p className="flex gap-2 rounded-xl bg-sky-50 p-3 text-xs text-sky-900">
+                  <Lock size={16} className="shrink-0" />
+                  Vous allez être redirigé vers la page de paiement sécurisée Stripe. Vos jetons sont crédités dès le paiement accepté, et la facture vous est envoyée par email.
+                </p>
+              ) : (
+                <p className="flex gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-800">
+                  <Info size={16} className="shrink-0" />
+                  {modePaiement === 'simule' ? 'Paiement simulé (serveur de test) : les jetons sont crédités directement.' : "Version de démonstration : aucun paiement n'est encore branché, les jetons sont crédités directement."}
+                </p>
+              )}
+              {erreur && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{erreur}</p>}
               <div className="flex justify-end gap-2">
                 <button onClick={() => setConfirmer(false)} className="btn btn-ghost">Annuler</button>
-                <button onClick={acheter} className="btn btn-primary"><Check size={16} /> Confirmer</button>
+                <button onClick={acheter} disabled={attente} className="btn btn-primary">
+                  {attente ? <Loader2 size={16} className="animate-spin" /> : modePaiement === 'stripe' ? <CreditCard size={16} /> : <Check size={16} />}
+                  {modePaiement === 'stripe' ? `Payer ${eur(ht * (1 + TVA))}` : 'Confirmer'}
+                </button>
               </div>
             </motion.div>
           </motion.div>
