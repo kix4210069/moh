@@ -5,6 +5,7 @@ import Agenda from './components/Agenda';
 import { IconeMenu, ICONES_MENU } from './components/IconesMenu';
 import { rdvEssais, depuisDossier } from './agenda';
 import Gestion from './components/Gestion';
+import { gestionDemo } from './gestionDemo';
 import { nonLusLocal } from './discussion';
 import Scene from './components/Scene';
 import Dashboard from './components/Dashboard';
@@ -136,14 +137,14 @@ function EntreeMenu({ k, i, label, Icon, actif, badge, id, onClick }) {
   );
 }
 
-function MenuLateral({ id, onglet, aller, parametres, portefeuille, nouvelle, onglets = ONGLETS, badges = {}, admin }) {
+function MenuLateral({ id, onglet, aller, parametres, portefeuille, nouvelle, onglets = ONGLETS, badges = {}, admin, basculer }) {
   return (
     <div className="flex h-full flex-col gap-6 p-5">
       <Logo parametres={parametres} />
 
       {admin ? (
         <p className="flex items-center gap-2 rounded-xl bg-(--accent)/10 px-3 py-2 text-xs font-semibold text-(--accent-text)">
-          <ShieldCheck size={15} /> Espace interne
+          <ShieldCheck size={15} /> Espace interne{basculer && ' · démo'}
         </p>
       ) : (
         <button onClick={nouvelle} className="btn btn-primary w-full justify-center py-2.5">
@@ -177,6 +178,11 @@ function MenuLateral({ id, onglet, aller, parametres, portefeuille, nouvelle, on
           <p className="mt-2 text-xs font-medium text-(--accent-text)">Acheter des jetons →</p>
         </button>
       </div>}
+      {basculer && (
+        <button onClick={basculer} className={`${admin ? 'mt-auto' : ''} flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-stone-300 px-3 py-2 text-xs font-medium text-stone-600 transition hover:bg-white/70`}>
+          <ShieldCheck size={14} /> {admin ? "Revenir à l'espace garage" : "Voir l'espace admin (démo)"}
+        </button>
+      )}
     </div>
   );
 }
@@ -351,6 +357,15 @@ export default function App() {
   // avec les étapes (80 % / 100 %) que le gestionnaire a fait avancer de son côté.
   const [nonLusServeur, setNonLusServeur] = useState({});
   const [nonLusGestion, setNonLusGestion] = useState(0);
+  // Version sans serveur : aperçu de l'espace admin avec des garages fictifs
+  const [apercuAdmin, setApercuAdmin] = useState(false);
+  useEffect(() => {
+    if (SERVEUR || !apercuAdmin) return;
+    const maj = () => setNonLusGestion(gestionDemo.aTraiter());
+    maj();
+    const t = setInterval(maj, 1500);
+    return () => clearInterval(t);
+  }, [apercuAdmin]);
   const depuisGestion = useRef(null);
   useEffect(() => {
     if (!SERVEUR || mode !== 'en-ligne') return;
@@ -378,7 +393,8 @@ export default function App() {
   }, [mode]);
   const nonLus = SERVEUR ? nonLusServeur : Object.fromEntries(factures.map((x) => [x.id, nonLusLocal(x)]).filter(([, n]) => n));
   const totalNonLus = Object.values(nonLus).reduce((a, b) => a + b, 0);
-  const admin = !!compte?.gestionnaire;
+  const admin = !!compte?.gestionnaire || apercuAdmin;
+  const basculer = SERVEUR ? undefined : () => { setVue({ type: apercuAdmin ? 'dashboard' : 'gestion' }); setApercuAdmin(!apercuAdmin); setMenuOuvert(false); };
   const onglets = admin
     ? [['gestion', 'Dossiers reçus', Inbox], ['garages', 'Garages', Building2], ['ventes', 'Ventes', BarChart3], ['agenda', 'Agenda', CalendarDays], ['parametres', 'Paramètres', Settings]]
     : ONGLETS;
@@ -443,7 +459,7 @@ export default function App() {
       <div className="flex min-h-screen">
         {/* Menu à gauche (ordinateur) */}
         <aside className="no-print sticky top-0 hidden h-screen w-64 shrink-0 border-r border-white bg-white/55 backdrop-blur-2xl lg:block">
-          <MenuLateral id="fixe" onglet={onglet} aller={aller} parametres={parametres} portefeuille={portefeuille} nouvelle={nouvelle} onglets={onglets} badges={badges} admin={admin} />
+          <MenuLateral id="fixe" onglet={onglet} aller={aller} parametres={parametres} portefeuille={portefeuille} nouvelle={nouvelle} onglets={onglets} badges={badges} admin={admin} basculer={basculer} />
         </aside>
 
         {/* Menu en tiroir (téléphone / tablette) */}
@@ -467,7 +483,7 @@ export default function App() {
                 <button onClick={() => setMenuOuvert(false)} className="absolute top-5 right-4 rounded-full p-1.5 text-stone-500 hover:bg-stone-900/5" title="Fermer le menu">
                   <X size={18} />
                 </button>
-                <MenuLateral id="tiroir" onglet={onglet} aller={aller} parametres={parametres} portefeuille={portefeuille} nouvelle={() => { setMenuOuvert(false); nouvelle(); }} onglets={onglets} badges={badges} admin={admin} />
+                <MenuLateral id="tiroir" onglet={onglet} aller={aller} parametres={parametres} portefeuille={portefeuille} nouvelle={() => { setMenuOuvert(false); nouvelle(); }} onglets={onglets} badges={badges} admin={admin} basculer={basculer} />
               </motion.aside>
             </>
           )}

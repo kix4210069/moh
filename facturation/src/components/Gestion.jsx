@@ -7,8 +7,12 @@ import { BarreAvancement, FriseAvancement } from './Avancement';
 import { DOCS } from '../documents';
 import { avancement } from '../avancement';
 import { suggestionsGestion } from '../discussion';
-import { api } from '../api';
+import { api, SERVEUR } from '../api';
+import { gestionDemo } from '../gestionDemo';
 import { eur, totaux } from '../utils';
+
+// En ligne : le serveur. Sans serveur (lien de démonstration) : garages et dossiers fictifs.
+const G = SERVEUR ? api.gestion : gestionDemo;
 
 const dateFr = (iso) => (iso ? new Date(iso.length === 10 ? iso + 'T12:00' : iso).toLocaleDateString('fr-FR') : '');
 const cleDe = (d) => `${d.compte}/${d.dossier.id}`;
@@ -22,7 +26,7 @@ function DossiersGestion() {
   const [choisi, setChoisi] = useState(null); // clé compte/id
 
   const chargerListe = () =>
-    api.gestion.dossiers().then(
+    G.dossiers().then(
       (l) => { setListe(l); setErreur(''); },
       () => setErreur('Liste des dossiers indisponible pour le moment.')
     );
@@ -122,7 +126,7 @@ function DossierGere({ cle, onChange }) {
   useEffect(() => {
     let fini = false;
     const charger = () =>
-      api.gestion.dossier(compte, id).then(
+      G.dossier(compte, id).then(
         (d) => { if (!fini) { setData(d); setErreur(''); } },
         () => { if (!fini) setErreur('Dossier indisponible.'); }
       );
@@ -148,7 +152,7 @@ function DossierGere({ cle, onChange }) {
     setAction(e);
     setErreur('');
     try {
-      const r = await api.gestion.etape(compte, id, e);
+      const r = await G.etape(compte, id, e);
       setData((d) => ({ ...d, dossier: r.dossier, messages: r.messages }));
       onChange();
     } catch (err) {
@@ -218,7 +222,7 @@ function DossierGere({ cle, onChange }) {
         moi="gestion"
         suggestions={suggestionsGestion({ ...f, messages: data.messages })}
         onEnvoyer={async (t) => {
-          const messages = await api.gestion.envoyer(compte, id, t);
+          const messages = await G.envoyer(compte, id, t);
           setData((d) => ({ ...d, messages }));
           onChange();
         }}
@@ -245,7 +249,7 @@ export default function Gestion({ section, changer }) {
   useEffect(() => {
     let fini = false;
     const charger = () =>
-      Promise.all([api.gestion.garages(), api.gestion.dossiers(), api.gestion.ventes()]).then(([g, d, v]) => {
+      Promise.all([G.garages(), G.dossiers(), G.ventes()]).then(([g, d, v]) => {
         if (fini) return;
         const mois = new Date().toISOString().slice(0, 7);
         setChiffres({
@@ -303,7 +307,7 @@ function Garages() {
   const [liste, setListe] = useState(null);
   const [q, setQ] = useState('');
   const [ouvert, setOuvert] = useState(null);
-  const charger = () => api.gestion.garages().then(setListe, () => setListe([]));
+  const charger = () => G.garages().then(setListe, () => setListe([]));
   useEffect(() => { charger(); }, []);
   const affiches = (liste || []).filter((g) => `${g.nom} ${g.email}`.toLowerCase().includes(q.toLowerCase()));
   return (
@@ -350,21 +354,21 @@ function FicheGarage({ id, onChange }) {
   const [motif, setMotif] = useState('');
   const [msg, setMsg] = useState(null);
   const [confirmer, setConfirmer] = useState(false);
-  const charger = () => api.gestion.garage(id).then(setD, (e) => setMsg({ ok: false, texte: e.message }));
+  const charger = () => G.garage(id).then(setD, (e) => setMsg({ ok: false, texte: e.message }));
   useEffect(() => { charger(); }, [id]); // eslint-disable-line
   if (!d) return <div className="glass-soft grid min-h-60 place-items-center rounded-2xl"><Loader2 size={18} className="animate-spin text-stone-400" /></div>;
   const g = d.garage;
   const ajuster = async (signe) => {
     setMsg(null);
     try {
-      await api.gestion.jetons(id, formule, signe * Number(qte), motif);
+      await G.jetons(id, formule, signe * Number(qte), motif);
       setMsg({ ok: true, texte: signe > 0 ? `${qte} jeton(s) offert(s).` : `${qte} jeton(s) retiré(s).` });
       setMotif('');
       charger(); onChange();
     } catch (e) { setMsg({ ok: false, texte: e.message }); }
   };
   const bloquer = async () => {
-    await api.gestion.bloquer(id, !g.bloque).catch(() => {});
+    await G.bloquer(id, !g.bloque).catch(() => {});
     setConfirmer(false);
     charger(); onChange();
   };
@@ -411,7 +415,7 @@ function FicheGarage({ id, onChange }) {
 
 function Ventes() {
   const [d, setD] = useState(null);
-  useEffect(() => { api.gestion.ventes().then(setD, () => setD({ ventes: [], stripe: false })); }, []);
+  useEffect(() => { G.ventes().then(setD, () => setD({ ventes: [], stripe: false })); }, []);
   if (!d) return <p className="flex items-center gap-2 p-6 text-sm text-stone-500"><Loader2 size={16} className="animate-spin" /> Chargement…</p>;
   const parMois = d.ventes.reduce((acc, v) => {
     const m = new Date(v.date).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
