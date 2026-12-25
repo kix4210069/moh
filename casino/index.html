@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Casino Cerise</title>
+<meta name="claude:search" content="Casino en ligne gratuit en français, avec des jetons fictifs. On y joue à la machine à sous, à la roulette européenne et au blackjack. Décor de théâtre : rideaux rouges, tapis bleu canard, ampoules jaunes. Aucun argent réel, aucun achat.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Limelight&family=Figtree:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="gy" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe07a"/><stop offset="1" stop-color="#f0a01c"/></linearGradient>
+  <linearGradient id="gr" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f2384f"/><stop offset="1" stop-color="#a80d2c"/></linearGradient>
+  <linearGradient id="gp" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8a5cc4"/><stop offset="1" stop-color="#46217a"/></linearGradient>
+  <symbol id="cerise" viewBox="0 0 100 100"><path d="M34 62C36 38 50 22 70 12M68 66C70 44 70 28 70 12" fill="none" stroke="#3f7a35" stroke-width="5" stroke-linecap="round"/><path d="M70 13C52 4 36 10 28 24 46 30 62 26 70 13Z" fill="#5fa348"/><path d="M70 13C56 14 42 18 28 24 46 30 62 26 70 13Z" fill="#3f7a35"/><circle cx="33" cy="70" r="20" fill="url(#gr)"/><circle cx="69" cy="72" r="20" fill="url(#gr)"/><path d="M20 66a14 14 0 0 1 9-9M56 68a14 14 0 0 1 9-9" stroke="#ffb3b8" stroke-width="5" stroke-linecap="round" fill="none"/></symbol>
+  <symbol id="citron" viewBox="0 0 100 100"><path d="M66 22C74 8 88 8 94 14 90 26 78 30 66 22Z" fill="#5fa348"/><path d="M12 80C8 76 11 70 15 67 12 42 34 18 60 20 68 20 74 16 80 22 85 28 80 33 80 41 82 68 58 90 33 86 27 90 17 86 12 80Z" fill="url(#gy)"/><path d="M80 41C82 68 58 90 33 86 28 89 20 86 15 83 48 82 72 68 80 41Z" fill="#dc8a10" opacity=".6"/><path d="M28 56C31 44 39 35 51 32" stroke="#fff6cf" stroke-width="6" stroke-linecap="round" fill="none"/></symbol>
+  <symbol id="prune" viewBox="0 0 100 100"><path d="M52 28C52 18 56 11 63 7" stroke="#6b4520" stroke-width="6" stroke-linecap="round" fill="none"/><path d="M56 22C68 8 84 10 92 18 82 32 68 32 56 22Z" fill="#5fa348"/><ellipse cx="49" cy="60" rx="35" ry="33" fill="url(#gp)"/><path d="M52 28C40 44 40 74 52 92" stroke="#341659" stroke-width="4" fill="none"/><path d="M23 58C24 48 29 42 36 38" stroke="#cfb0f2" stroke-width="6" stroke-linecap="round" fill="none"/></symbol>
+  <symbol id="cloche" viewBox="0 0 100 100"><circle cx="50" cy="14" r="7" fill="none" stroke="#c97c0e" stroke-width="5"/><circle cx="50" cy="84" r="9" fill="#a85f08"/><path d="M50 20C28 20 26 42 24 58 23 67 14 70 14 79H86C86 70 77 67 76 58 74 42 72 20 50 20Z" fill="url(#gy)"/><path d="M58 21C74 24 74 44 76 58 77 67 86 70 86 79H62C70 60 66 34 58 21Z" fill="#dc8a10" opacity=".7"/><path d="M14 79H86" stroke="#c97c0e" stroke-width="6" stroke-linecap="round"/><path d="M36 54C36 42 39 35 45 31" stroke="#fff6cf" stroke-width="6" stroke-linecap="round" fill="none"/></symbol>
+  <symbol id="sept" viewBox="0 0 100 100"><path d="M16 16H86V34C68 50 60 66 58 90H32C34 68 44 52 58 38H32V48H16Z" fill="#5f0a1c" transform="translate(4 4)"/><path d="M16 16H86V34C68 50 60 66 58 90H32C34 68 44 52 58 38H32V48H16Z" fill="url(#gr)" stroke="#ffd25c" stroke-width="4" stroke-linejoin="round"/></symbol>
+</defs></svg>
+
+<header>
+  <a class="logo" href="#machine"><svg aria-hidden="true"><use href="#cerise"/></svg>Casino Cerise</a>
+  <nav aria-label="Jeux">
+    <a href="#machine">Machine à sous</a><a href="#roulette">Roulette</a><a href="#blackjack">Blackjack</a>
+  </nav>
+  <div class="purse"><button id="sound" aria-pressed="false">Son coupé</button><p><b id="bal">1 000</b> jetons</p></div>
+</header>
+
+<main>
+<p id="refill" hidden>Votre bourse est presque vide. <button id="refillBtn" class="go">Recevoir 1 000 jetons gratuits</button></p>
+
+<section id="g-machine" class="stage">
+  <h1>Machine à sous</h1>
+  <div class="cab">
+    <div class="sign"><span>Cerise</span></div>
+    <div class="glass"><div class="reel"><div></div></div><div class="reel"><div></div></div><div class="reel"><div></div></div>
+      <svg id="lines" viewBox="0 0 300 300" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+    <p class="msg" id="slotMsg" role="status">Choisissez votre mise et lancez les rouleaux.</p>
+    <div class="desk"><div class="bets" id="slotBets" role="group" aria-label="Mise par tour"></div><button class="go" id="slotGo">Lancer</button></div>
+    <button class="lever" id="lever" aria-label="Tirer le levier" tabindex="-1"><i></i></button>
+  </div>
+</section>
+
+<section id="g-roulette" class="stage" hidden>
+  <h1>Roulette européenne</h1>
+  <div class="rt">
+    <div class="wheelbox"><svg id="wheel" viewBox="-110 -110 220 220" role="img" aria-label="Cylindre de roulette"></svg><p id="last" aria-label="Derniers numéros"></p></div>
+    <div class="felt">
+      <div id="table"></div>
+      <p class="msg" id="rouMsg" role="status">Choisissez un jeton, puis touchez le tapis pour miser.</p>
+      <div class="desk"><div class="bets" id="chips" role="group" aria-label="Valeur du jeton"></div>
+        <div class="row"><button id="undo">Annuler</button><button id="clear">Effacer</button><button id="again">Remiser</button></div>
+        <button class="go" id="rouGo">Lancer la bille</button></div>
+    </div>
+  </div>
+</section>
+
+<section id="g-blackjack" class="stage" hidden>
+  <h1>Blackjack</h1>
+  <div class="felt bj">
+    <div class="seat"><h2>Croupier <b id="dTot"></b></h2><div class="cards" id="dealer"></div></div>
+    <p class="arc">Le blackjack paie 3 contre 2. Le croupier reste à 17.</p>
+    <div id="hands"></div>
+    <p class="msg" id="bjMsg" role="status">Choisissez votre mise pour recevoir vos cartes.</p>
+    <div class="desk" id="bjBet"><div class="bets" id="bjBets" role="group" aria-label="Mise"></div><button class="go" id="bjGo">Distribuer</button></div>
+    <div class="desk row" id="bjAct" hidden><button class="go" data-a="hit">Tirer</button><button class="go" data-a="stand">Rester</button><button data-a="double">Doubler</button><button data-a="split">Séparer</button></div>
+  </div>
+</section>
+
+<section class="rules" id="rules">
+  <div data-r="machine"><h2>Tableau des gains</h2><p>Cinq lignes sont toujours actives : trois horizontales et deux diagonales. Votre mise se répartit à parts égales entre elles.</p><ul id="pays"></ul><p>Sur le long terme, la machine rend 95,5 % des mises.</p></div>
+  <div data-r="roulette" hidden><h2>Ce que paie le tapis</h2><dl><div><dt>35 contre 1</dt><dd>Un numéro plein, zéro compris</dd></div><div><dt>2 contre 1</dt><dd>Une douzaine ou une colonne</dd></div><div><dt>1 contre 1</dt><dd>Rouge, noir, pair, impair, manque (1 à 18), passe (19 à 36)</dd></div></dl><p>Quand le zéro sort, toutes les autres mises sont perdues. Sur le long terme, la table rend 97,3 % des mises.</p></div>
+  <div data-r="blackjack" hidden><h2>Règles de la table</h2><dl><div><dt>21 au plus</dt><dd>Approchez-vous de 21 sans le dépasser. L'as vaut 1 ou 11, les figures valent 10.</dd></div><div><dt>Doubler</dt><dd>Doublez la mise sur vos deux premières cartes, puis recevez une seule carte.</dd></div><div><dt>Séparer</dt><dd>Deux cartes de même valeur forment deux mains, une fois par donne. Les as reçoivent une seule carte chacun.</dd></div></dl><p>Six jeux de cartes, remélangés à chaque donne. Pas d'assurance.</p></div>
+</section>
+
+<section class="night"><h2>Votre soirée</h2><dl id="stats"></dl><button id="reset">Repartir de zéro</button></section>
+</main>
+
+<footer>
+  <p><b>Jeu gratuit, réservé aux adultes.</b> Les jetons sont fictifs : ils ne s'achètent pas, ne s'échangent pas et ne valent rien. Gagner ici ne présage en rien d'un gain avec de l'argent réel.</p>
+  <p>Le jeu d'argent vous pose problème ? En France, Joueurs Info Service répond au <a href="tel:+33974751313">09 74 75 13 13</a>.</p>
+</footer>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
